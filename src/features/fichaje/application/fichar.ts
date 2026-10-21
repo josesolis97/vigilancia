@@ -1,0 +1,64 @@
+import type { TipoFichaje } from "../domain/turno";
+import {
+  UbicacionError,
+  type CodigoUbicacion,
+  type Posicion,
+  type UbicacionConGate,
+} from "./ubicacion-port";
+
+export type DatosFichaje = {
+  /** UUID generado en el cliente: clave de idempotencia (R6.4). */
+  id: string;
+  objetivoId: string;
+  tipo: TipoFichaje;
+  lat: number;
+  lng: number;
+  precisionM: number;
+  dispositivoEn: string;
+};
+
+export type MotivoEnvio =
+  | "turno_ya_abierto"
+  | "sin_turno_abierto"
+  | "objetivo_distinto"
+  | "no_autorizado"
+  | "error";
+
+export type ResultadoEnvio = { ok: true } | { ok: false; motivo: MotivoEnvio };
+
+export type LecturaFichaje =
+  | { estado: "ok"; posicion: Posicion }
+  | { estado: "precision_baja"; posicion: Posicion }
+  | { estado: "error_ubicacion"; codigo: CodigoUbicacion };
+
+/** Lee la ubicacion puntual del fichaje; nunca devuelve posicion si hubo error. */
+export async function leerPosicionParaFichaje(
+  ubicacion: Pick<UbicacionConGate, "paraFichaje">,
+  precisionMaxM: number,
+): Promise<LecturaFichaje> {
+  try {
+    const posicion = await ubicacion.paraFichaje();
+    return posicion.precisionM > precisionMaxM
+      ? { estado: "precision_baja", posicion }
+      : { estado: "ok", posicion };
+  } catch (e) {
+    return {
+      estado: "error_ubicacion",
+      codigo: e instanceof UbicacionError ? e.codigo : "no_disponible",
+    };
+  }
+}
+
+/** Traduce el mensaje de la RPC registrar_fichaje a un motivo estable. */
+export function motivoDeError(mensaje: string): MotivoEnvio {
+  for (const m of [
+    "turno_ya_abierto",
+    "sin_turno_abierto",
+    "objetivo_distinto",
+  ] as const) {
+    if (mensaje.includes(m)) return m;
+  }
+  return /no asignado|solo un guardia|no accesible/.test(mensaje)
+    ? "no_autorizado"
+    : "error";
+}
