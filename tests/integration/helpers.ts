@@ -1,3 +1,5 @@
+import { execFileSync } from "node:child_process";
+
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
 // Defaults publicos de Supabase local (no son secretos); se pueden sobreescribir por entorno.
@@ -77,6 +79,39 @@ export async function clientePorUsuario(
   });
   if (error) throw new Error(`login ${clave}: ${error.message}`);
   return cliente;
+}
+
+/**
+ * Ejecuta SQL como superusuario en el contenedor de Postgres local (WSL/Docker).
+ * Solo para limpiar hechos inmutables (fichaje, ...): con session_replication_role =
+ * replica los triggers bloquear_mutacion() no disparan. Nunca bypassable por la API.
+ * Sobreescribible con PSQL_CMD (JSON array: ["cmd", "arg", ...]).
+ */
+export function sqlAdmin(sql: string): void {
+  const [cmd, ...args]: string[] = process.env.PSQL_CMD
+    ? JSON.parse(process.env.PSQL_CMD)
+    : [
+        "wsl.exe",
+        "-d",
+        "Ubuntu",
+        "-e",
+        "docker",
+        "exec",
+        "-i",
+        "supabase_db_vigilancia",
+        "psql",
+        "-U",
+        "postgres",
+        "-d",
+        "postgres",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-q",
+      ];
+  execFileSync(cmd, args, {
+    input: `set session_replication_role = replica;\n${sql}`,
+    stdio: ["pipe", "ignore", "pipe"],
+  });
 }
 
 export const CLAVES = Object.keys(USUARIOS) as ClaveUsuario[];
