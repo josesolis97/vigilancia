@@ -125,15 +125,13 @@ describe.each(["guardia_x", "supervisor_x"] as const)(
 
     it("INSERT de punto rechazado", async () => {
       const c = await clientePorUsuario(clave);
-      const r = await c
-        .from("punto_control")
-        .insert({
-          empresa_id: EMPRESA_X,
-          objetivo_id: OBJ_A_X,
-          nombre: "x",
-          lat: 0,
-          lng: 0,
-        });
+      const r = await c.from("punto_control").insert({
+        empresa_id: EMPRESA_X,
+        objetivo_id: OBJ_A_X,
+        nombre: "x",
+        lat: 0,
+        lng: 0,
+      });
       expect(r.error).not.toBeNull();
     });
 
