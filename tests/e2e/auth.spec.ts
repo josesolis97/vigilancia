@@ -5,7 +5,7 @@ import { expect, test, type Page } from "@playwright/test";
 async function login(page: Page, email: string) {
   await page.goto("/login");
   await page.getByLabel("Email").fill(email);
-  await page.getByLabel("Contrasena").fill("password123");
+  await page.getByLabel("Contraseña", { exact: true }).fill("password123");
   await page.getByRole("button", { name: "Ingresar" }).click();
 }
 
@@ -36,7 +36,7 @@ test("supervisor entra a /panel", async ({ page }) => {
 test("credenciales invalidas muestran error", async ({ page }) => {
   await page.goto("/login");
   await page.getByLabel("Email").fill("guardia.x@test.local");
-  await page.getByLabel("Contrasena").fill("incorrecta");
+  await page.getByLabel("Contraseña", { exact: true }).fill("incorrecta");
   await page.getByRole("button", { name: "Ingresar" }).click();
   await expect(page.locator("p[role=alert]")).toHaveText(
     "Credenciales invalidas.",

@@ -1,0 +1,94 @@
+import { describe, expect, it } from "vitest";
+
+import {
+  ITEMS_PANEL,
+  esRutaActiva,
+  migasDe,
+  itemsVisibles,
+} from "./navegacion";
+
+describe("migasDe", () => {
+  it("el inicio del panel tiene una sola miga", () => {
+    expect(migasDe("/panel")).toEqual([{ etiqueta: "Inicio", href: "/panel" }]);
+  });
+
+  it("lista de objetivos: Inicio > Objetivos", () => {
+    expect(migasDe("/panel/objetivos")).toEqual([
+      { etiqueta: "Inicio", href: "/panel" },
+      { etiqueta: "Objetivos", href: "/panel/objetivos" },
+    ]);
+  });
+
+  it("detalle con id dinamico se muestra como Detalle", () => {
+    const migas = migasDe(
+      "/panel/objetivos/0b7d5c1e-aaaa-bbbb-cccc-1234567890ab",
+    );
+    expect(migas.map((m) => m.etiqueta)).toEqual([
+      "Inicio",
+      "Objetivos",
+      "Detalle",
+    ]);
+    expect(migas[2].href).toBe(
+      "/panel/objetivos/0b7d5c1e-aaaa-bbbb-cccc-1234567890ab",
+    );
+  });
+
+  it("la pagina de QR agrega Códigos QR", () => {
+    const migas = migasDe("/panel/objetivos/abc/qr");
+    expect(migas.map((m) => m.etiqueta)).toEqual([
+      "Inicio",
+      "Objetivos",
+      "Detalle",
+      "Códigos QR",
+    ]);
+  });
+
+  it("configuracion/marca", () => {
+    expect(
+      migasDe("/panel/configuracion/marca").map((m) => m.etiqueta),
+    ).toEqual(["Inicio", "Configuración", "Marca"]);
+  });
+
+  it("ignora barra final y segmentos desconocidos se capitalizan", () => {
+    expect(migasDe("/panel/objetivos/").map((m) => m.etiqueta)).toEqual([
+      "Inicio",
+      "Objetivos",
+    ]);
+    expect(migasDe("/panel/algo-nuevo").map((m) => m.etiqueta)).toEqual([
+      "Inicio",
+      "Algo nuevo",
+    ]);
+  });
+});
+
+describe("esRutaActiva", () => {
+  it("Inicio solo coincide exacto", () => {
+    expect(esRutaActiva("/panel", "/panel")).toBe(true);
+    expect(esRutaActiva("/panel/objetivos", "/panel")).toBe(false);
+  });
+
+  it("una seccion esta activa en sus subrutas", () => {
+    expect(esRutaActiva("/panel/objetivos/x/qr", "/panel/objetivos")).toBe(
+      true,
+    );
+    expect(esRutaActiva("/panel/objetivosx", "/panel/objetivos")).toBe(false);
+  });
+});
+
+describe("itemsVisibles", () => {
+  it("Configuracion solo la ve el admin", () => {
+    const etiquetas = (rol: "admin" | "supervisor") =>
+      itemsVisibles(ITEMS_PANEL, rol).map((i) => i.etiqueta);
+    expect(etiquetas("admin")).toContain("Configuración");
+    expect(etiquetas("supervisor")).not.toContain("Configuración");
+  });
+
+  it("los modulos futuros estan deshabilitados", () => {
+    const deshabilitados = ITEMS_PANEL.filter((i) => !i.habilitado).map(
+      (i) => i.etiqueta,
+    );
+    expect(deshabilitados).toEqual(
+      expect.arrayContaining(["Rondas", "Novedades", "Reportes"]),
+    );
+  });
+});

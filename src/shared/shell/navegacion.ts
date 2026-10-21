@@ -1,0 +1,115 @@
+import {
+  ClipboardCheck,
+  FileBarChart,
+  LayoutDashboard,
+  MapPinned,
+  Megaphone,
+  Settings,
+  Timer,
+  type LucideIcon,
+} from "lucide-react";
+
+export type RolPanel = "supervisor" | "admin";
+
+export type ItemNavegacion = {
+  etiqueta: string;
+  href: string;
+  icono: LucideIcon;
+  habilitado: boolean;
+  soloAdmin?: boolean;
+};
+
+export const ITEMS_PANEL: ItemNavegacion[] = [
+  {
+    etiqueta: "Inicio",
+    href: "/panel",
+    icono: LayoutDashboard,
+    habilitado: true,
+  },
+  {
+    etiqueta: "Objetivos",
+    href: "/panel/objetivos",
+    icono: MapPinned,
+    habilitado: true,
+  },
+  {
+    etiqueta: "Fichajes",
+    href: "/panel/fichajes",
+    icono: Timer,
+    habilitado: false,
+  },
+  {
+    etiqueta: "Rondas",
+    href: "/panel/rondas",
+    icono: ClipboardCheck,
+    habilitado: false,
+  },
+  {
+    etiqueta: "Novedades",
+    href: "/panel/novedades",
+    icono: Megaphone,
+    habilitado: false,
+  },
+  {
+    etiqueta: "Reportes",
+    href: "/panel/reportes",
+    icono: FileBarChart,
+    habilitado: false,
+  },
+  {
+    etiqueta: "Configuración",
+    href: "/panel/configuracion",
+    icono: Settings,
+    habilitado: false,
+    soloAdmin: true,
+  },
+];
+
+export function itemsVisibles(
+  items: ItemNavegacion[],
+  rol: RolPanel,
+): ItemNavegacion[] {
+  return items.filter((i) => !i.soloAdmin || rol === "admin");
+}
+
+/** Inicio solo coincide exacto; el resto de las secciones, tambien en subrutas. */
+export function esRutaActiva(pathname: string, href: string): boolean {
+  if (href === "/panel") return pathname === href;
+  return pathname === href || pathname.startsWith(`${href}/`);
+}
+
+export type Miga = { etiqueta: string; href: string };
+
+const ETIQUETAS_SEGMENTO: Record<string, string> = {
+  objetivos: "Objetivos",
+  qr: "Códigos QR",
+  configuracion: "Configuración",
+  marca: "Marca",
+  fichajes: "Fichajes",
+  rondas: "Rondas",
+  novedades: "Novedades",
+  reportes: "Reportes",
+};
+
+const COLECCIONES = new Set(["objetivos"]);
+
+function etiquetaDe(segmento: string, anterior: string | undefined): string {
+  const conocida = ETIQUETAS_SEGMENTO[segmento];
+  if (conocida) return conocida;
+  // Un segmento desconocido tras una coleccion es el id de un recurso.
+  if (anterior && COLECCIONES.has(anterior)) return "Detalle";
+  const texto = segmento.replace(/-/g, " ");
+  return texto.charAt(0).toUpperCase() + texto.slice(1);
+}
+
+/** Migas de pan derivadas de la ruta del panel (la ultima es la pagina actual). */
+export function migasDe(pathname: string): Miga[] {
+  const segmentos = pathname.split("/").filter(Boolean).slice(1);
+  const migas: Miga[] = [{ etiqueta: "Inicio", href: "/panel" }];
+  let ruta = "/panel";
+  segmentos.forEach((s, i) => {
+    ruta += `/${s}`;
+    migas.push({ etiqueta: etiquetaDe(s, segmentos[i - 1]), href: ruta });
+  });
+  return migas;
+}

@@ -1,0 +1,72 @@
+"use client";
+
+import { ChevronDown, LogOut } from "lucide-react";
+
+import { iniciales } from "@/shared/lib/texto";
+import { Avatar, AvatarFallback } from "@/shared/ui/avatar";
+import { Badge } from "@/shared/ui/badge";
+import { Button } from "@/shared/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/shared/ui/dropdown-menu";
+
+export const ETIQUETA_ROL = {
+  guardia: "Guardia",
+  supervisor: "Supervisor",
+  admin: "Administrador",
+} as const;
+
+type Props = {
+  nombre: string;
+  rol: keyof typeof ETIQUETA_ROL;
+  empresaNombre: string;
+  cerrarSesion: () => Promise<void>;
+};
+
+export function MenuUsuario({
+  nombre,
+  rol,
+  empresaNombre,
+  cerrarSesion,
+}: Props) {
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button variant="ghost" className="h-10 gap-2 px-2">
+          <Avatar className="size-7">
+            <AvatarFallback className="bg-primary text-primary-foreground text-[11px] font-semibold">
+              {iniciales(nombre)}
+            </AvatarFallback>
+          </Avatar>
+          <span className="hidden max-w-36 truncate text-sm font-medium sm:inline">
+            {nombre}
+          </span>
+          <ChevronDown className="text-muted-foreground size-3.5" />
+          <span className="sr-only">Menú de usuario</span>
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-60">
+        <DropdownMenuLabel className="space-y-1.5 font-normal">
+          <p className="truncate text-sm font-medium">{nombre}</p>
+          <p className="text-muted-foreground truncate text-xs">
+            {empresaNombre}
+          </p>
+          <Badge variant="secondary">{ETIQUETA_ROL[rol]}</Badge>
+        </DropdownMenuLabel>
+        <DropdownMenuSeparator />
+        <form action={cerrarSesion}>
+          <DropdownMenuItem asChild>
+            <button type="submit" className="w-full cursor-pointer">
+              <LogOut className="size-4" /> Cerrar sesión
+            </button>
+          </DropdownMenuItem>
+        </form>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
