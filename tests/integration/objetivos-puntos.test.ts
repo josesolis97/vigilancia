@@ -160,6 +160,21 @@ describe.each(["guardia_x", "supervisor_x"] as const)(
       });
       expect(r.error).not.toBeNull();
     });
+
+    it("DELETE de asignacion no afecta filas", async () => {
+      const c = await clientePorUsuario(clave);
+      const r = await c
+        .from("asignacion_objetivo")
+        .delete()
+        .eq("objetivo_id", OBJ_A_X)
+        .select();
+      expect(r.data ?? []).toHaveLength(0);
+      const sigue = await servicio
+        .from("asignacion_objetivo")
+        .select("objetivo_id")
+        .eq("objetivo_id", OBJ_A_X);
+      expect(sigue.data).toHaveLength(1);
+    });
   },
 );
 
