@@ -1,0 +1,24 @@
+# dependencies
+node_modules/
+# next
+.next/
+out/
+next-env.d.ts
+*.tsbuildinfo
+# env
+.env
+.env.*
+!.env.example
+# testing
+coverage/
+playwright-report/
+test-results/
+blob-report/
+playwright/.cache/
+# supabase
+supabase/.branches/
+supabase/.temp/
+# misc
+.DS_Store
+npm-debug.log*
+.vercel
