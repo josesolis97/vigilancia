@@ -94,6 +94,17 @@ beforeAll(async () => {
       objetivo_id: OBJ_Y,
       empresa_id: EMPRESA_Y,
     },
+    // Supervisor y admin asignados: asi solo la regla de rol les impide fichar.
+    {
+      guardia_id: USUARIOS.supervisor_x.id,
+      objetivo_id: OBJ,
+      empresa_id: EMPRESA_X,
+    },
+    {
+      guardia_id: USUARIOS.admin_x.id,
+      objetivo_id: OBJ,
+      empresa_id: EMPRESA_X,
+    },
   ]);
   [guardiaX, guardiaY, supervisorX, supervisorY, adminX] = await Promise.all([
     clientePorUsuario("guardia_x"),
