@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 
 import {
   leerPosicionParaFichaje,
@@ -42,6 +42,8 @@ type Props = {
   enviar: (datos: DatosFichaje) => Promise<ResultadoEnvio>;
   /** Inyectable para tests; por defecto, geolocalizacion del navegador. */
   ubicacion?: UbicacionConGate;
+  /** Rondas de hoy del objetivo del turno; solo se muestran con turno abierto. */
+  rondas?: ReactNode;
 };
 
 export function FichajeContainer(props: Props) {
@@ -118,6 +120,7 @@ export function FichajeContainer(props: Props) {
       onFichar={fichar}
       onReintentar={fichar}
       onFicharIgual={(tipo) => pendiente && enviarPosicion(tipo, pendiente)}
+      rondas={turno ? props.rondas : null}
     />
   );
 }

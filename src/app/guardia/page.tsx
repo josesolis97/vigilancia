@@ -1,12 +1,36 @@
 import type { Metadata } from "next";
+import { connection } from "next/server";
 import { Suspense } from "react";
 
 import { registrarFichaje } from "@/features/fichaje/application/acciones";
 import { obtenerContextoFichaje } from "@/features/fichaje/application/consultas";
 import { FichajeContainer } from "@/features/fichaje/ui/fichaje-container";
+import { rondasDelTurno } from "@/features/rondas/application/consultas-guardia";
+import { RondasGuardia } from "@/features/rondas/ui/rondas-guardia";
 import { Skeleton } from "@/shared/ui/skeleton";
 
 export const metadata: Metadata = { title: "Fichaje" };
+
+async function RondasDeHoy() {
+  await connection();
+  const datos = await rondasDelTurno(new Date());
+  if (!datos) return null;
+  return (
+    <section aria-labelledby="rondas-hoy" className="space-y-3">
+      <div>
+        <h2 id="rondas-hoy" className="text-xl font-bold">
+          Rondas de hoy
+        </h2>
+        <p className="text-muted-foreground text-sm">{datos.objetivoNombre}</p>
+      </div>
+      <RondasGuardia
+        rondas={datos.rondas}
+        ahora={new Date().toISOString()}
+        tz={datos.tz}
+      />
+    </section>
+  );
+}
 
 async function Contenido() {
   const { objetivos, turno, precisionMaxM } = await obtenerContextoFichaje();
@@ -16,6 +40,11 @@ async function Contenido() {
       turnoInicial={turno}
       precisionMaxM={precisionMaxM}
       enviar={registrarFichaje}
+      rondas={
+        <Suspense fallback={<Skeleton className="h-40 rounded-2xl" />}>
+          <RondasDeHoy />
+        </Suspense>
+      }
     />
   );
 }

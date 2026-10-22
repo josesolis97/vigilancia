@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import {
   CircleCheck,
   CircleOff,
@@ -37,6 +38,7 @@ type Props = {
   onFichar: (tipo: TipoFichaje) => void;
   onReintentar: (tipo: TipoFichaje) => void;
   onFicharIgual: (tipo: TipoFichaje) => void;
+  rondas?: ReactNode;
 };
 
 export function PanelFichaje(p: Props) {
@@ -118,6 +120,8 @@ export function PanelFichaje(p: Props) {
           ))}
         </SelectNativo>
       </div>
+
+      {p.rondas}
 
       {p.estado.fase === "leyendo" && (
         <div
