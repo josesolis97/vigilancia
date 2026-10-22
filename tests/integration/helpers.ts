@@ -14,6 +14,7 @@ const SERVICE_KEY =
 /** URL base de la API local (Supabase), p. ej. para leer URLs publicas de Storage. */
 export const API_URL = URL;
 export const API_ANON_KEY = ANON_KEY;
+export const API_SERVICE_KEY = SERVICE_KEY;
 
 export const EMPRESA_X = "11111111-1111-1111-1111-111111111111";
 export const EMPRESA_Y = "22222222-2222-2222-2222-222222222222";
@@ -91,8 +92,8 @@ export async function clientePorUsuario(
  * replica los triggers bloquear_mutacion() no disparan. Nunca bypassable por la API.
  * Sobreescribible con PSQL_CMD (JSON array: ["cmd", "arg", ...]).
  */
-export function sqlAdmin(sql: string): void {
-  const [cmd, ...args]: string[] = process.env.PSQL_CMD
+function comandoPsql(): string[] {
+  return process.env.PSQL_CMD
     ? JSON.parse(process.env.PSQL_CMD)
     : [
         "wsl.exe",
@@ -112,10 +113,26 @@ export function sqlAdmin(sql: string): void {
         "ON_ERROR_STOP=1",
         "-q",
       ];
+}
+
+export function sqlAdmin(sql: string): void {
+  const [cmd, ...args] = comandoPsql();
   execFileSync(cmd, args, {
     input: `set session_replication_role = replica;\n${sql}`,
     stdio: ["pipe", "ignore", "pipe"],
   });
+}
+
+/** Ejecuta una consulta como superusuario y devuelve su salida (sin cabeceras, recortada). */
+export function sqlConsulta(sql: string): string {
+  const [cmd, ...args] = comandoPsql();
+  return execFileSync(cmd, [...args, "-t", "-A"], {
+    input: sql,
+    stdio: ["pipe", "pipe", "pipe"],
+  })
+    .toString()
+    .replace(/\0/g, "")
+    .trim();
 }
 
 export const CLAVES = Object.keys(USUARIOS) as ClaveUsuario[];

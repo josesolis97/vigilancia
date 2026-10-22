@@ -1,7 +1,9 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
 
+import { generarParaObjetivo } from "@/features/rondas/application/generacion-servidor";
 import { crearClienteServidor } from "@/shared/supabase/servidor";
 
 import {
@@ -9,6 +11,7 @@ import {
   type DatosFichaje,
   type ResultadoEnvio,
 } from "./fichar";
+import { generarRondasTrasIngreso } from "./tras-fichaje";
 
 // La validacion real (turno, asignacion, flags) la hace la RPC en el servidor.
 export async function registrarFichaje(
@@ -25,6 +28,10 @@ export async function registrarFichaje(
     p_dispositivo_en: datos.dispositivoEn,
   });
   if (error) return { ok: false, motivo: motivoDeError(error.message) };
+  // Best-effort y despues de la regla de dominio: no puede alterar el resultado del fichaje.
+  after(() =>
+    generarRondasTrasIngreso(datos.tipo, datos.objetivoId, generarParaObjetivo),
+  );
   revalidatePath("/guardia");
   return { ok: true };
 }
