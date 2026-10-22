@@ -37,6 +37,12 @@ describe("ListaObjetivos", () => {
       "/panel/objetivos/a1",
     );
     expect(screen.getByText(/inactivo/i)).toBeInTheDocument();
-    expect(screen.getAllByRole("listitem")).toHaveLength(2);
+    expect(screen.getByText("Activo")).toBeInTheDocument();
+    // Tabla de datos: 1 fila de encabezado + 2 objetivos.
+    expect(screen.getByRole("table")).toBeInTheDocument();
+    expect(screen.getAllByRole("row")).toHaveLength(3);
+    expect(
+      screen.getByRole("columnheader", { name: /direcci.n/i }),
+    ).toBeInTheDocument();
   });
 });

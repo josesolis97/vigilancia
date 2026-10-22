@@ -20,17 +20,17 @@ import { PanelFichaje, type FasePanel } from "./panel-fichaje";
 
 const MSG_UBICACION: Record<CodigoUbicacion, string> = {
   permiso_denegado:
-    "Sin permiso de ubicacion: habilitalo en el navegador. No se registro el fichaje.",
-  no_disponible: "No se pudo obtener la ubicacion. No se registro el fichaje.",
-  timeout: "La ubicacion tardo demasiado. No se registro el fichaje.",
+    "Sin permiso de ubicación: habilitalo en el navegador. No se registró el fichaje.",
+  no_disponible: "No se pudo obtener la ubicación. No se registró el fichaje.",
+  timeout: "La ubicación tardó demasiado. No se registró el fichaje.",
 };
 
 const MSG_ENVIO: Record<MotivoEnvio, string> = {
-  turno_ya_abierto: "Ya tenes un turno abierto.",
-  sin_turno_abierto: "No tenes un turno abierto para cerrar.",
+  turno_ya_abierto: "Ya tenés un turno abierto.",
+  sin_turno_abierto: "No tenés un turno abierto para cerrar.",
   objetivo_distinto: "El turno abierto es de otro objetivo.",
-  no_autorizado: "No estas asignado a ese objetivo.",
-  error: "No se pudo registrar el fichaje. Reintenta.",
+  no_autorizado: "No estás asignado a ese objetivo.",
+  error: "No se pudo registrar el fichaje. Reintentá.",
 };
 
 type Turno = { objetivoId: string; desde: string };

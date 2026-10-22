@@ -1,6 +1,11 @@
 "use client";
 
-import { useActionState } from "react";
+import { Loader2, Plus } from "lucide-react";
+import { useActionState, useEffect, useRef } from "react";
+import { toast } from "sonner";
+
+import { Button } from "@/shared/ui/button";
+import { Campo } from "@/shared/ui/campo";
 
 import {
   crearObjetivo,
@@ -9,53 +14,59 @@ import {
 } from "../application/acciones";
 
 const inicial: EstadoFormulario = { errores: {}, mensaje: null };
+const MENSAJE_PUNTO_CREADO = "Punto creado.";
 
-function Campo({
-  nombre,
-  etiqueta,
-  errores,
-  ...resto
-}: {
-  nombre: string;
-  etiqueta: string;
-  errores: Record<string, string>;
-} & React.InputHTMLAttributes<HTMLInputElement>) {
-  return (
-    <label>
-      {etiqueta}
-      <input name={nombre} {...resto} />
-      {errores[nombre] && <small role="alert">{errores[nombre]}</small>}
-    </label>
-  );
+function useAvisoDeEstado(estado: EstadoFormulario) {
+  useEffect(() => {
+    if (!estado.mensaje) return;
+    if (estado.mensaje === MENSAJE_PUNTO_CREADO) toast.success(estado.mensaje);
+    else toast.error(estado.mensaje);
+  }, [estado]);
 }
 
 export function FormularioObjetivo() {
   const [estado, accion, pendiente] = useActionState(crearObjetivo, inicial);
+  useAvisoDeEstado(estado);
   return (
-    <form action={accion}>
+    <form action={accion} className="space-y-4">
       <Campo
         nombre="nombre"
         etiqueta="Nombre"
-        errores={estado.errores}
+        error={estado.errores.nombre}
+        placeholder="Ej.: Planta Norte"
         required
       />
-      <Campo nombre="direccion" etiqueta="Direccion" errores={estado.errores} />
       <Campo
-        nombre="lat"
-        etiqueta="Latitud (opcional)"
-        errores={estado.errores}
-        inputMode="decimal"
+        nombre="direccion"
+        etiqueta="Dirección"
+        error={estado.errores.direccion}
       />
-      <Campo
-        nombre="lng"
-        etiqueta="Longitud (opcional)"
-        errores={estado.errores}
-        inputMode="decimal"
-      />
-      {estado.mensaje && <p role="alert">{estado.mensaje}</p>}
-      <button type="submit" disabled={pendiente}>
-        Crear objetivo
-      </button>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Campo
+          nombre="lat"
+          etiqueta="Latitud"
+          ayuda="Opcional. Habilita el control de zona al fichar."
+          error={estado.errores.lat}
+          inputMode="decimal"
+        />
+        <Campo
+          nombre="lng"
+          etiqueta="Longitud"
+          ayuda="Opcional."
+          error={estado.errores.lng}
+          inputMode="decimal"
+        />
+      </div>
+      <div className="flex justify-end pt-2">
+        <Button type="submit" disabled={pendiente}>
+          {pendiente ? (
+            <Loader2 className="size-4 animate-spin" />
+          ) : (
+            <Plus className="size-4" />
+          )}
+          Crear objetivo
+        </Button>
+      </div>
     </form>
   );
 }
@@ -65,44 +76,60 @@ export function FormularioPunto({ objetivoId }: { objetivoId: string }) {
     crearPunto.bind(null, objetivoId),
     inicial,
   );
+  const formulario = useRef<HTMLFormElement>(null);
+  useAvisoDeEstado(estado);
+  useEffect(() => {
+    if (estado.mensaje === MENSAJE_PUNTO_CREADO) formulario.current?.reset();
+  }, [estado]);
   return (
-    <form action={accion}>
+    <form ref={formulario} action={accion} className="space-y-4">
       <Campo
         nombre="nombre"
         etiqueta="Nombre del punto"
-        errores={estado.errores}
+        error={estado.errores.nombre}
+        placeholder="Ej.: Portón principal"
         required
       />
-      <Campo
-        nombre="lat"
-        etiqueta="Latitud"
-        errores={estado.errores}
-        inputMode="decimal"
-        required
-      />
-      <Campo
-        nombre="lng"
-        etiqueta="Longitud"
-        errores={estado.errores}
-        inputMode="decimal"
-        required
-      />
-      <Campo
-        nombre="radio_m"
-        etiqueta="Radio (m, default 30)"
-        errores={estado.errores}
-        inputMode="numeric"
-      />
-      <Campo
-        nombre="orden_sugerido"
-        etiqueta="Orden sugerido"
-        errores={estado.errores}
-        inputMode="numeric"
-      />
-      {estado.mensaje && <p role="alert">{estado.mensaje}</p>}
-      <button type="submit" disabled={pendiente}>
-        Agregar punto
-      </button>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Campo
+          nombre="lat"
+          etiqueta="Latitud"
+          error={estado.errores.lat}
+          inputMode="decimal"
+          required
+        />
+        <Campo
+          nombre="lng"
+          etiqueta="Longitud"
+          error={estado.errores.lng}
+          inputMode="decimal"
+          required
+        />
+        <Campo
+          nombre="radio_m"
+          etiqueta="Radio (m)"
+          ayuda="Distancia máxima para validar el escaneo. Por defecto 30 m."
+          error={estado.errores.radio_m}
+          inputMode="numeric"
+        />
+        <Campo
+          nombre="orden_sugerido"
+          etiqueta="Orden sugerido"
+          ayuda="Posición en la ronda recomendada."
+          error={estado.errores.orden_sugerido}
+          inputMode="numeric"
+        />
+      </div>
+      <div className="flex justify-end pt-2">
+        <Button type="submit" disabled={pendiente}>
+          {pendiente ? (
+            <Loader2 className="size-4 animate-spin" />
+          ) : (
+            <Plus className="size-4" />
+          )}
+          Agregar punto
+        </Button>
+      </div>
     </form>
   );
 }

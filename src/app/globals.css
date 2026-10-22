@@ -133,6 +133,23 @@
   --color-sidebar-ring: var(--sidebar-ring);
 }
 
+/* Impresion (QR de puntos): A4, sin cromo de la app, fondo blanco siempre. */
+@media print {
+  @page {
+    size: A4;
+    margin: 12mm;
+  }
+  html,
+  body {
+    background: #fff !important;
+    color: #000 !important;
+  }
+  * {
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+}
+
 @layer base {
   * {
     @apply border-border outline-ring/50;
