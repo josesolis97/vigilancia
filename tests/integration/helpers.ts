@@ -11,6 +11,10 @@ const SERVICE_KEY =
   process.env.SUPABASE_SERVICE_ROLE_KEY ??
   "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZS1kZW1vIiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImV4cCI6MTk4MzgxMjk5Nn0.EGIM96RAZx35lJzdJsyH-qQwv8Hdp7fsn3W0YpN81IU";
 
+/** URL base de la API local (Supabase), p. ej. para leer URLs publicas de Storage. */
+export const API_URL = URL;
+export const API_ANON_KEY = ANON_KEY;
+
 export const EMPRESA_X = "11111111-1111-1111-1111-111111111111";
 export const EMPRESA_Y = "22222222-2222-2222-2222-222222222222";
 export const PASSWORD = "password123";
