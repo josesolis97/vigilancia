@@ -76,13 +76,15 @@ function Navegacion({
                 >
                   <Icono className="size-4.5 shrink-0" aria-hidden="true" />
                   <span className={texto}>{item.etiqueta}</span>
+                  <span className="sr-only">Próximamente</span>
                   <span
+                    aria-hidden="true"
                     className={cn(
                       "bg-muted text-muted-foreground ml-auto rounded-full px-2 py-0.5 text-[10px] font-medium tracking-wide uppercase",
-                      colapsado && "sr-only",
+                      colapsado && "hidden",
                     )}
                   >
-                    Próximamente
+                    Pronto
                   </span>
                 </div>
               </li>

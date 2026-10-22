@@ -68,8 +68,8 @@ export function PanelFichaje(p: Props) {
             : "border-border bg-card",
         )}
       >
-        <div className="flex items-start justify-between gap-3">
-          <div className="space-y-1">
+        <div className="space-y-3">
+          <div>
             <p
               className={cn(
                 "flex items-center gap-2 text-3xl leading-none font-bold tracking-tight",
@@ -83,13 +83,15 @@ export function PanelFichaje(p: Props) {
               )}
               {p.enTurno ? "En turno" : "Fuera de turno"}
             </p>
-            <p className="text-muted-foreground pt-1 text-base">
+          </div>
+          <div className="flex items-end justify-between gap-3">
+            <p className="text-muted-foreground text-base">
               {p.enTurno
                 ? `Desde las ${formatearHora(p.enTurno.desde)} hs`
                 : "Elegí tu objetivo y fichá el ingreso."}
             </p>
+            <RelojActual className="text-4xl leading-none font-semibold tabular-nums" />
           </div>
-          <RelojActual className="text-3xl font-semibold tabular-nums" />
         </div>
         {p.enTurno && (
           <p className="mt-4 border-t pt-3 text-lg font-semibold">

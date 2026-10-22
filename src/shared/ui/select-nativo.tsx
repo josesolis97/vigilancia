@@ -14,7 +14,7 @@ export function SelectNativo({ className, tactil = false, ...props }: Props) {
     <div className="relative">
       <select
         className={cn(
-          "border-input bg-background text-foreground focus-visible:ring-ring/40 focus-visible:border-ring w-full appearance-none rounded-md border pr-9 pl-3 text-sm shadow-xs outline-none focus-visible:ring-[3px] disabled:cursor-not-allowed disabled:opacity-60",
+          "border-input bg-background text-foreground focus-visible:ring-ring/40 focus-visible:border-ring w-full appearance-none rounded-md border pr-9 pl-3 text-sm shadow-xs outline-none focus-visible:ring-[3px] disabled:bg-muted disabled:cursor-not-allowed disabled:opacity-90",
           tactil ? "h-14 rounded-lg text-base" : "h-9",
           className,
         )}

@@ -23,7 +23,7 @@ export function DialogoNuevoObjetivo() {
         </Button>
       </DialogTrigger>
       <DialogContent className="sm:max-w-lg">
-        <DialogHeader>
+        <DialogHeader className="mb-2">
           <DialogTitle>Nuevo objetivo</DialogTitle>
           <DialogDescription>
             Un objetivo es un puesto o sitio vigilado. Después podrás cargar sus
