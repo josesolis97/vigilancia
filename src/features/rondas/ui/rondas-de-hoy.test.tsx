@@ -32,6 +32,13 @@ describe("RondasDeHoy", () => {
     expect(within(fila).getByText("Pendiente")).toBeInTheDocument();
   });
 
+  it("el nombre de la ronda enlaza al detalle de la ejecucion", () => {
+    render(<RondasDeHoy ejecuciones={[ejecucion({ id: "abc" })]} />);
+    expect(
+      screen.getByRole("link", { name: "Ronda perimetral" }),
+    ).toHaveAttribute("href", "/panel/rondas/ejecuciones/abc");
+  });
+
   it("resalta vencidas y las sincronizadas tarde", () => {
     render(
       <RondasDeHoy

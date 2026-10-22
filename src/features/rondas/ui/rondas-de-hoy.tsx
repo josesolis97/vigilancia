@@ -1,4 +1,5 @@
 import { CalendarClock } from "lucide-react";
+import Link from "next/link";
 
 import { Card, CardHeader, CardTitle, CardDescription } from "@/shared/ui/card";
 import { EmptyState } from "@/shared/ui/empty-state";
@@ -64,7 +65,14 @@ export function RondasDeHoy({
                   <TableCell className="text-muted-foreground hidden font-mono text-sm sm:table-cell">
                     {formatearHora(e.ventanaFin, tz)}
                   </TableCell>
-                  <TableCell className="font-medium">{e.planNombre}</TableCell>
+                  <TableCell className="font-medium">
+                    <Link
+                      href={`/panel/rondas/ejecuciones/${e.id}`}
+                      className="hover:underline focus-visible:underline"
+                    >
+                      {e.planNombre}
+                    </Link>
+                  </TableCell>
                   <TableCell className="text-muted-foreground hidden md:table-cell">
                     {e.objetivoNombre}
                   </TableCell>

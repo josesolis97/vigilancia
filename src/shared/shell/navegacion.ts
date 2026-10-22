@@ -87,12 +87,13 @@ const ETIQUETAS_SEGMENTO: Record<string, string> = {
   marca: "Marca",
   fichajes: "Fichajes",
   rondas: "Rondas",
+  ejecuciones: "Ejecuciones",
   nuevo: "Nuevo plan",
   novedades: "Novedades",
   reportes: "Reportes",
 };
 
-const COLECCIONES = new Set(["objetivos", "rondas"]);
+const COLECCIONES = new Set(["objetivos", "rondas", "ejecuciones"]);
 
 function etiquetaDe(segmento: string, anterior: string | undefined): string {
   const conocida = ETIQUETAS_SEGMENTO[segmento];

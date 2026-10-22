@@ -32,7 +32,7 @@ describe("extraerToken", () => {
     ["esquema ftp con ruta valida", `ftp://app.example.com/q/${TOKEN}`],
     ["token corto dentro de la URL", "https://app.example.com/q/abc"],
     ["ruta que no empieza en /q/", `https://app.example.com/x/q/${TOKEN}`],
-    ["esquema no http",`javascript:alert(1)//q/${TOKEN}`],
+    ["esquema no http", `javascript:alert(1)//q/${TOKEN}`],
   ])("%s -> null", (_n, texto) => {
     expect(extraerToken(texto)).toBeNull();
   });

@@ -43,6 +43,12 @@ describe("migasDe", () => {
     ]);
   });
 
+  it("rondas: una ejecucion es Rondas > Ejecuciones > Detalle", () => {
+    expect(
+      migasDe("/panel/rondas/ejecuciones/abc-123").map((m) => m.etiqueta),
+    ).toEqual(["Inicio", "Rondas", "Ejecuciones", "Detalle"]);
+  });
+
   it("rondas: el plan se muestra como Detalle y /nuevo como Nuevo plan", () => {
     expect(migasDe("/panel/rondas/abc-123").map((m) => m.etiqueta)).toEqual([
       "Inicio",

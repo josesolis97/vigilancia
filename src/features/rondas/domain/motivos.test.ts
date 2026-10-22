@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { textoMotivo, tituloResultado } from "./motivos";
+import { etiquetaMotivo, textoMotivo, tituloResultado } from "./motivos";
 import type { MotivoInvalido } from "./validar-escaneo";
 
 describe("textoMotivo", () => {
@@ -44,6 +44,22 @@ describe("textoMotivo", () => {
     expect(
       textoMotivo("precision_baja", { precisionM: 80.4, precisionMaxM: 50 }),
     ).toContain("50 m");
+  });
+});
+
+describe("etiquetaMotivo (panel)", () => {
+  it.each([
+    ["token_desconocido", "Código desconocido o dado de baja"],
+    ["sin_turno", "Sin turno abierto"],
+    ["objetivo_incorrecto", "Punto de otro objetivo"],
+    ["punto_ajeno", "Punto fuera de la ronda"],
+    ["fuera_de_radio", "Fuera del radio del punto"],
+    ["precision_baja", "Precisión insuficiente"],
+    ["fuera_de_ventana", "Fuera de la ventana horaria"],
+    ["duplicado_punto", "Punto ya registrado"],
+    ["orden_incorrecto", "Fuera de orden"],
+  ] as const)("%s -> %s", (m, esperado) => {
+    expect(etiquetaMotivo(m)).toBe(esperado);
   });
 });
 

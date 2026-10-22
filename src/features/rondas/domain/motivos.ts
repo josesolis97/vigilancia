@@ -40,6 +40,30 @@ export function textoMotivo(
   }
 }
 
+/** Etiqueta corta para tablas del panel (supervisor). */
+export function etiquetaMotivo(motivo: MotivoInvalido): string {
+  switch (motivo) {
+    case "token_desconocido":
+      return "Código desconocido o dado de baja";
+    case "sin_turno":
+      return "Sin turno abierto";
+    case "objetivo_incorrecto":
+      return "Punto de otro objetivo";
+    case "punto_ajeno":
+      return "Punto fuera de la ronda";
+    case "fuera_de_radio":
+      return "Fuera del radio del punto";
+    case "precision_baja":
+      return "Precisión insuficiente";
+    case "fuera_de_ventana":
+      return "Fuera de la ventana horaria";
+    case "duplicado_punto":
+      return "Punto ya registrado";
+    case "orden_incorrecto":
+      return "Fuera de orden";
+  }
+}
+
 export function tituloResultado(valido: boolean): string {
   return valido ? "Punto registrado" : "Escaneo no válido";
 }
