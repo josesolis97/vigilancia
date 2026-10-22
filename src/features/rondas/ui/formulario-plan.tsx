@@ -1,7 +1,13 @@
 "use client";
 
 import { Info, Loader2, Save } from "lucide-react";
-import { useActionState, useEffect, useState } from "react";
+import {
+  startTransition,
+  useActionState,
+  useEffect,
+  useState,
+  type FormEvent,
+} from "react";
 import { toast } from "sonner";
 
 import { Button } from "@/shared/ui/button";
@@ -64,8 +70,16 @@ export function FormularioPlan({
     else if (estado.mensaje) toast.error(estado.mensaje);
   }, [estado]);
 
+  // onSubmit en vez de action: con action, React 19 resetea los campos tras cada envio
+  // y se perderia lo escrito cuando el servidor devuelve un error de validacion.
+  function alEnviar(ev: FormEvent<HTMLFormElement>) {
+    ev.preventDefault();
+    const datos = new FormData(ev.currentTarget);
+    startTransition(() => enviar(datos));
+  }
+
   return (
-    <form action={enviar} className="space-y-4">
+    <form onSubmit={alEnviar} className="space-y-4">
       <Campo
         nombre="nombre"
         etiqueta="Nombre"
@@ -124,7 +138,7 @@ export function FormularioPlan({
         <div className="grid gap-4 sm:grid-cols-3">
           <Campo
             nombre="cada_n_horas"
-            etiqueta="¿Cada cuántas horas?"
+            etiqueta="Repetir cada (h)"
             type="number"
             min={1}
             max={24}

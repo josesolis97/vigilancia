@@ -36,7 +36,7 @@ describe("FormularioPlan", () => {
   it("parte con los valores del plan", () => {
     montar({ valores });
     expect(screen.getByLabelText(/^nombre/i)).toHaveValue("Ronda perimetral");
-    expect(screen.getByLabelText(/cada cu.ntas horas/i)).toHaveValue(2);
+    expect(screen.getByLabelText(/repetir cada/i)).toHaveValue(2);
     expect(screen.getByLabelText(/hora de inicio/i)).toHaveValue("08:00");
     expect(screen.getByLabelText(/duraci.n de la ventana/i)).toHaveValue(45);
     expect(screen.getByLabelText(/tolerancia/i)).toHaveValue(10);
@@ -51,7 +51,7 @@ describe("FormularioPlan", () => {
       "horarios_fijos",
     );
     expect(screen.getByLabelText(/horarios fijos/i)).toBeInTheDocument();
-    expect(screen.queryByLabelText(/cada cu.ntas horas/i)).toBeNull();
+    expect(screen.queryByLabelText(/repetir cada/i)).toBeNull();
     expect(screen.queryByLabelText(/hora de inicio/i)).toBeNull();
   });
 
@@ -88,6 +88,28 @@ describe("FormularioPlan", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent(
       /ventana debe ser/i,
     );
+  });
+
+  it("conserva lo escrito cuando el servidor devuelve errores de validacion", async () => {
+    const conErrores = vi.fn(async (): Promise<EstadoPlan> => ({
+      errores: { horarios: "Horario inválido." },
+      mensaje: null,
+      ok: false,
+    }));
+    montar({ valores, accion: conErrores });
+    const nombre = screen.getByLabelText(/^nombre/i);
+    await userEvent.clear(nombre);
+    await userEvent.type(nombre, "Otro nombre");
+    await userEvent.selectOptions(
+      screen.getByLabelText(/frecuencia/i),
+      "horarios_fijos",
+    );
+    await userEvent.type(screen.getByLabelText(/horarios fijos/i), "25:00");
+    await userEvent.click(screen.getByRole("button", { name: "Guardar plan" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(/inválido/i);
+    expect(screen.getByLabelText(/^nombre/i)).toHaveValue("Otro nombre");
+    expect(screen.getByLabelText(/frecuencia/i)).toHaveValue("horarios_fijos");
+    expect(screen.getByLabelText(/horarios fijos/i)).toHaveValue("25:00");
   });
 
   it("explica que los cambios no alteran las rondas ya generadas", () => {

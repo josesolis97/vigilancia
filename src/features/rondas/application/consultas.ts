@@ -75,11 +75,13 @@ export async function listarPlanes(ahora: Date): Promise<PlanListado[]> {
       ventana_min: p.ventana_min,
       tolerancia_min: p.tolerancia_min,
       totalPuntos: cuenta.get(p.id) ?? 0,
-      proximas: p.activo
-        ? generarAgenda(aPlanAgenda(p), ahora, hasta, tz)
-            .slice(0, PROXIMAS_A_MOSTRAR)
-            .map((e) => e.programadaInicio)
-        : [],
+      // Sin puntos no se genera nada (insertar_ejecuciones lo omite): no se promete.
+      proximas:
+        p.activo && (cuenta.get(p.id) ?? 0) > 0
+          ? generarAgenda(aPlanAgenda(p), ahora, hasta, tz)
+              .slice(0, PROXIMAS_A_MOSTRAR)
+              .map((e) => e.programadaInicio)
+          : [],
     }))
     .sort(
       (a, b) =>
@@ -204,11 +206,12 @@ export async function obtenerPlan(
     disponibles: (delObjetivo.data ?? [])
       .filter((x) => !usados.has(x.id))
       .map((x) => ({ id: x.id, nombre: x.nombre })),
-    proximas: p.activo
-      ? generarAgenda(aPlanAgenda(p), ahora, hasta, tz)
-          .slice(0, PROXIMAS_A_MOSTRAR)
-          .map((e) => e.programadaInicio)
-      : [],
+    proximas:
+      p.activo && puntos.length > 0
+        ? generarAgenda(aPlanAgenda(p), ahora, hasta, tz)
+            .slice(0, PROXIMAS_A_MOSTRAR)
+            .map((e) => e.programadaInicio)
+        : [],
   };
 }
 
