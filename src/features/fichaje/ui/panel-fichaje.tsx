@@ -39,6 +39,7 @@ type Props = {
   onReintentar: (tipo: TipoFichaje) => void;
   onFicharIgual: (tipo: TipoFichaje) => void;
   rondas?: ReactNode;
+  novedades?: ReactNode;
 };
 
 export function PanelFichaje(p: Props) {
@@ -122,6 +123,8 @@ export function PanelFichaje(p: Props) {
       </div>
 
       {p.rondas}
+
+      {p.novedades}
 
       {p.estado.fase === "leyendo" && (
         <div

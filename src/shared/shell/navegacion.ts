@@ -48,7 +48,7 @@ export const ITEMS_PANEL: ItemNavegacion[] = [
     etiqueta: "Novedades",
     href: "/panel/novedades",
     icono: Megaphone,
-    habilitado: false,
+    habilitado: true,
   },
   {
     etiqueta: "Reportes",
@@ -93,7 +93,12 @@ const ETIQUETAS_SEGMENTO: Record<string, string> = {
   reportes: "Reportes",
 };
 
-const COLECCIONES = new Set(["objetivos", "rondas", "ejecuciones"]);
+const COLECCIONES = new Set([
+  "objetivos",
+  "rondas",
+  "ejecuciones",
+  "novedades",
+]);
 
 function etiquetaDe(segmento: string, anterior: string | undefined): string {
   const conocida = ETIQUETAS_SEGMENTO[segmento];

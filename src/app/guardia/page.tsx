@@ -1,4 +1,6 @@
+import { Megaphone } from "lucide-react";
 import type { Metadata } from "next";
+import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense } from "react";
 
@@ -7,6 +9,7 @@ import { obtenerContextoFichaje } from "@/features/fichaje/application/consultas
 import { FichajeContainer } from "@/features/fichaje/ui/fichaje-container";
 import { rondasDelTurno } from "@/features/rondas/application/consultas-guardia";
 import { RondasGuardia } from "@/features/rondas/ui/rondas-guardia";
+import { buttonVariants } from "@/shared/ui/button";
 import { Skeleton } from "@/shared/ui/skeleton";
 
 export const metadata: Metadata = { title: "Fichaje" };
@@ -40,6 +43,14 @@ async function Contenido() {
       turnoInicial={turno}
       precisionMaxM={precisionMaxM}
       enviar={registrarFichaje}
+      novedades={
+        <Link
+          href="/guardia/novedades"
+          className={buttonVariants({ variant: "outline", size: "touch" })}
+        >
+          <Megaphone /> Novedades
+        </Link>
+      }
       rondas={
         <Suspense fallback={<Skeleton className="h-40 rounded-2xl" />}>
           <RondasDeHoy />

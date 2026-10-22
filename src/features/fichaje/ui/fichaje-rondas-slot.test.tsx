@@ -32,3 +32,27 @@ describe("FichajeContainer: espacio para rondas de hoy", () => {
     expect(screen.queryByText("Rondas de hoy (slot)")).not.toBeInTheDocument();
   });
 });
+
+describe("FichajeContainer: acceso a novedades", () => {
+  it("muestra el acceso a novedades con turno abierto", () => {
+    render(
+      <FichajeContainer
+        {...base}
+        turnoInicial={{ objetivoId: "o1", desde: "2026-10-21T11:00:00.000Z" }}
+        novedades={<p>Novedades (slot)</p>}
+      />,
+    );
+    expect(screen.getByText("Novedades (slot)")).toBeInTheDocument();
+  });
+
+  it("no lo muestra fuera de turno", () => {
+    render(
+      <FichajeContainer
+        {...base}
+        turnoInicial={null}
+        novedades={<p>Novedades (slot)</p>}
+      />,
+    );
+    expect(screen.queryByText("Novedades (slot)")).not.toBeInTheDocument();
+  });
+});

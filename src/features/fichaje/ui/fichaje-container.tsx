@@ -44,6 +44,8 @@ type Props = {
   ubicacion?: UbicacionConGate;
   /** Rondas de hoy del objetivo del turno; solo se muestran con turno abierto. */
   rondas?: ReactNode;
+  /** Acceso a novedades; solo se muestra con turno abierto. */
+  novedades?: ReactNode;
 };
 
 export function FichajeContainer(props: Props) {
@@ -121,6 +123,7 @@ export function FichajeContainer(props: Props) {
       onReintentar={fichar}
       onFicharIgual={(tipo) => pendiente && enviarPosicion(tipo, pendiente)}
       rondas={turno ? props.rondas : null}
+      novedades={turno ? props.novedades : null}
     />
   );
 }

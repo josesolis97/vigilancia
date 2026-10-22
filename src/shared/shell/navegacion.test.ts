@@ -106,9 +106,23 @@ describe("itemsVisibles", () => {
     const deshabilitados = ITEMS_PANEL.filter((i) => !i.habilitado).map(
       (i) => i.etiqueta,
     );
-    expect(deshabilitados).toEqual(
-      expect.arrayContaining(["Novedades", "Reportes"]),
-    );
+    expect(deshabilitados).toEqual(expect.arrayContaining(["Reportes"]));
     expect(deshabilitados).not.toContain("Rondas");
+    expect(deshabilitados).not.toContain("Novedades");
+  });
+});
+
+describe("novedades", () => {
+  it("el item Novedades esta habilitado y apunta al libro", () => {
+    const item = ITEMS_PANEL.find((i) => i.etiqueta === "Novedades");
+    expect(item).toMatchObject({ href: "/panel/novedades", habilitado: true });
+  });
+
+  it("el detalle de una novedad es Novedades > Detalle", () => {
+    expect(migasDe("/panel/novedades/abc-123").map((m) => m.etiqueta)).toEqual([
+      "Inicio",
+      "Novedades",
+      "Detalle",
+    ]);
   });
 });
