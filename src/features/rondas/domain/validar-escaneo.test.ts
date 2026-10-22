@@ -211,7 +211,9 @@ describe("validarEscaneo: reloj sospechoso con fixtures compartidas con SQL", ()
       ...base,
       servidorEn,
       umbralRelojMin: fixtures.reloj.umbralMin,
-      dispositivoEn: new Date(servidorEn.getTime() - caso.dispositivoMinAntes * 60_000),
+      dispositivoEn: new Date(
+        servidorEn.getTime() - caso.dispositivoMinAntes * 60_000,
+      ),
       enviadoEn:
         caso.enviadoMinAntes === null
           ? undefined

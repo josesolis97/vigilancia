@@ -101,7 +101,9 @@ describe("clasificarRespuesta (R6.5: 4xx permanente vs red/5xx reintentable)", (
     expect(clasificarRespuesta({ status: 0 })).toBe("reintentable");
     expect(clasificarRespuesta({ status: null })).toBe("reintentable");
     expect(clasificarRespuesta({ status: undefined })).toBe("reintentable");
-    expect(clasificarRespuesta({ red: true, status: 400 })).toBe("reintentable");
+    expect(clasificarRespuesta({ red: true, status: 400 })).toBe(
+      "reintentable",
+    );
   });
   it("un conflicto de serializacion o deadlock (40001 / 40P01) es reintentable", () => {
     expect(clasificarRespuesta({ status: 409, codigo: "40001" })).toBe(
@@ -189,7 +191,11 @@ describe("siguienteAccion (FIFO por creadoSeq)", () => {
   });
 
   it("un item 'enviando' (otra pestana lo esta mandando) tampoco se duplica", () => {
-    const enviando = item({ tipo: "escaneo", creadoSeq: 1, estado: "enviando" });
+    const enviando = item({
+      tipo: "escaneo",
+      creadoSeq: 1,
+      estado: "enviando",
+    });
     const otro = item({ tipo: "escaneo", creadoSeq: 2 });
     expect(siguienteAccion([enviando, otro], AHORA)).toEqual({
       accion: "esperar",
