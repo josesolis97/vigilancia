@@ -534,6 +534,20 @@ describe("registrar_escaneo: contrato", () => {
     expect(r.data.ronda_ejecucion_id).toBe(id);
   });
 
+  it("entre varias ejecuciones elige la que contiene el instante del escaneo", async () => {
+    await ingreso(guardiaX);
+    const pasada = await crearEjecucion(PLAN_LIBRE, enMin(new Date(), -100));
+    const actual = await crearEjecucion(PLAN_LIBRE, enMin(new Date(), -3));
+    const r = await escanear(guardiaX, {
+      punto: "B",
+      dispositivoEn: enMin(actual.inicio, 1),
+      ronda: null,
+    });
+    expect(r.data.valido).toBe(true);
+    expect(r.data.ronda_ejecucion_id).toBe(actual.id);
+    expect(r.data.ronda_ejecucion_id).not.toBe(pasada.id);
+  });
+
   it("sin ronda vigente es fuera_de_ventana y queda sin ronda", async () => {
     await ingreso(guardiaX);
     const r = await escanear(guardiaX, {
@@ -762,6 +776,28 @@ describe("estado de la ronda (recalcular_estado)", () => {
     const final = await estadoDe(id);
     expect(final.estado).toBe("completa");
     expect(final.sincronizada_tarde).toBe(false);
+  });
+
+  it("un punto con solo escaneos invalidos no cuenta para completar", async () => {
+    await ingreso(guardiaX);
+    const { id, inicio } = await crearEjecucion(
+      PLAN_LIBRE,
+      enMin(new Date(), -3),
+    );
+    await escanear(guardiaX, {
+      punto: "B",
+      norteM: 90,
+      dispositivoEn: enMin(inicio, 1),
+      ronda: id,
+    });
+    for (const [i, p] of ["A", "C"].entries()) {
+      await escanear(guardiaX, {
+        punto: p,
+        dispositivoEn: enMin(inicio, 2 + i),
+        ronda: id,
+      });
+    }
+    expect((await estadoDe(id)).estado).toBe("en_curso");
   });
 
   it("orden obligatorio: un escaneo fuera de orden no avanza la ronda", async () => {
@@ -1005,10 +1041,13 @@ describe("cerrar_vencidas (6.9)", () => {
   it("solo service_role puede ejecutarla y recalcular_estado", async () => {
     for (const c of [guardiaX, supervisorX, adminX]) {
       expect((await c.rpc("cerrar_vencidas")).error).not.toBeNull();
+      expect((await c.rpc("cerrar_vencidas")).error?.message).toMatch(
+        /permission denied/i,
+      );
       expect(
         (await c.rpc("recalcular_estado", { p_ejecucion_id: randomUUID() }))
-          .error,
-      ).not.toBeNull();
+          .error?.message,
+      ).toMatch(/permission denied/i);
     }
   });
 
@@ -1049,11 +1088,22 @@ describe("desactivar un plan da de baja sus ejecuciones futuras", () => {
     const pasada = await crearEjecucion(PLAN_LIBRE, enMin(new Date(), -240));
     const enCurso = await crearEjecucion(PLAN_LIBRE, enMin(new Date(), -3));
     const otroPlan = await crearEjecucion(PLAN_ORDEN, enMin(new Date(), 60));
+    // Escaneo invalido (lejos): la ejecucion sigue pendiente pero tiene un hecho.
     await escanear(guardiaX, {
       punto: "A",
+      norteM: 90,
       dispositivoEn: enMin(futuraConEscaneo.inicio, 1),
       ronda: futuraConEscaneo.id,
     });
+    expect((await estadoDe(futuraConEscaneo.id)).estado).toBe("pendiente");
+    // Futura que ya no esta pendiente (p. ej. cerrada a mano): tampoco se borra.
+    const futuraCompleta = await crearEjecucion(
+      PLAN_LIBRE,
+      enMin(new Date(), 300),
+    );
+    sqlAdmin(
+      `update public.ronda_ejecucion set estado = 'completa' where id = '${futuraCompleta.id}';`,
+    );
     await escanear(guardiaX, {
       punto: "A",
       dispositivoEn: enMin(enCurso.inicio, 1),
@@ -1072,6 +1122,7 @@ describe("desactivar un plan da de baja sus ejecuciones futuras", () => {
       expect(quedan).not.toContain(futura1.id);
       expect(quedan).not.toContain(futura2.id);
       expect(quedan).toContain(futuraConEscaneo.id);
+      expect(quedan).toContain(futuraCompleta.id);
       expect(quedan).toContain(pasada.id);
       expect(quedan).toContain(enCurso.id);
       expect(await ids(PLAN_ORDEN)).toContain(otroPlan.id);

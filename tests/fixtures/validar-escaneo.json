@@ -88,6 +88,17 @@
       "esperado": { "valido": true, "motivos": [], "distanciaM": 5 }
     },
     {
+      "nombre": "exactamente en el inicio de la ventana es valido",
+      "ordenObligatorio": false,
+      "escaneo": {
+        "punto": "A",
+        "norteM": 5,
+        "precisionM": 10,
+        "minDesdeInicio": 0
+      },
+      "esperado": { "valido": true, "motivos": [], "distanciaM": 5 }
+    },
+    {
       "nombre": "a +16 min es fuera_de_ventana",
       "ordenObligatorio": false,
       "escaneo": {
