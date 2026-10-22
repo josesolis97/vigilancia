@@ -126,6 +126,19 @@ describe("EscaneoDirecto (/q/[token])", () => {
     expect(enviar.mock.calls[1][0].id).toBe(enviar.mock.calls[0][0].id);
   });
 
+  it("reintentar un escaneo invalido usa un UUID nuevo", async () => {
+    const enviar = vi
+      .fn<(d: DatosEscaneo) => Promise<ResultadoEscaneo>>()
+      .mockResolvedValueOnce(ok({ valido: false, motivos: ["fuera_de_radio"] }))
+      .mockResolvedValueOnce(ok());
+    montar({ enviar });
+    await userEvent.click(
+      await screen.findByRole("button", { name: /^reintentar$/i }),
+    );
+    await screen.findByText("Punto registrado");
+    expect(enviar.mock.calls[1][0].id).not.toBe(enviar.mock.calls[0][0].id);
+  });
+
   it("el boton principal lleva a las rondas del guardia", async () => {
     const onIr = vi.fn();
     montar({ onIr });

@@ -203,6 +203,41 @@ describe("RondaContainer", () => {
     ).not.toBeInTheDocument();
   });
 
+  it("al escanear el ultimo punto la ronda pasa a completa", async () => {
+    const { leer } = montar({
+      ronda: ronda({
+        puntos: [
+          { id: "a", nombre: "Portón", orden: 1, escaneado: true },
+          { id: "b", nombre: "Depósito", orden: 2, escaneado: false },
+        ],
+      }),
+      enviar: async () => valido({ puntoControlId: "b" }),
+    });
+    await abrirCamara();
+    leer(TOKEN);
+    await screen.findByText("Punto registrado");
+    expect(screen.getByText("Completa")).toBeInTheDocument();
+    expect(screen.getByText("2 de 2 puntos")).toBeInTheDocument();
+  });
+
+  it("reintentar tras un escaneo invalido usa un UUID nuevo", async () => {
+    const enviar = vi
+      .fn<(d: DatosEscaneo) => Promise<ResultadoEscaneo>>()
+      .mockResolvedValueOnce(
+        valido({ valido: false, motivos: ["fuera_de_radio"] }),
+      )
+      .mockResolvedValueOnce(valido());
+    const { leer } = montar({ enviar });
+    await abrirCamara();
+    leer(TOKEN);
+    await userEvent.click(
+      await screen.findByRole("button", { name: /^reintentar$/i }),
+    );
+    leer(TOKEN);
+    await screen.findByText("Punto registrado");
+    expect(enviar.mock.calls[1][0].id).not.toBe(enviar.mock.calls[0][0].id);
+  });
+
   it("escanear otro punto vuelve a abrir la camara", async () => {
     const { leer } = montar();
     await abrirCamara();

@@ -96,6 +96,22 @@ describe("RondasGuardia", () => {
     expect(barra).toHaveAttribute("aria-valuemax", "3");
   });
 
+  it("la ronda sigue abierta exactamente al cierre de la ventana", () => {
+    render(
+      <RondasGuardia rondas={[ronda()]} ahora="2026-10-21T11:35:00.000Z" />,
+    );
+    expect(screen.getByText("Abierta ahora")).toBeInTheDocument();
+  });
+
+  it("el ancho de la barra es proporcional a los puntos escaneados", () => {
+    render(<RondasGuardia rondas={[ronda()]} ahora={DENTRO} />);
+    const barra = screen.getByRole("progressbar").firstElementChild!;
+    expect(parseFloat((barra as HTMLElement).style.width)).toBeCloseTo(
+      33.33,
+      1,
+    );
+  });
+
   it("usa la zona horaria indicada", () => {
     render(<RondasGuardia rondas={[ronda()]} ahora={DENTRO} tz="UTC" />);
     expect(screen.getByText("11:00")).toBeInTheDocument();
