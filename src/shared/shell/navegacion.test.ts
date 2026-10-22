@@ -43,6 +43,19 @@ describe("migasDe", () => {
     ]);
   });
 
+  it("rondas: el plan se muestra como Detalle y /nuevo como Nuevo plan", () => {
+    expect(migasDe("/panel/rondas/abc-123").map((m) => m.etiqueta)).toEqual([
+      "Inicio",
+      "Rondas",
+      "Detalle",
+    ]);
+    expect(migasDe("/panel/rondas/nuevo").map((m) => m.etiqueta)).toEqual([
+      "Inicio",
+      "Rondas",
+      "Nuevo plan",
+    ]);
+  });
+
   it("configuracion/marca", () => {
     expect(
       migasDe("/panel/configuracion/marca").map((m) => m.etiqueta),

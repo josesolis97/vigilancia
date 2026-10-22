@@ -1,4 +1,6 @@
+import { Plus } from "lucide-react";
 import type { Metadata } from "next";
+import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense } from "react";
 
@@ -8,6 +10,7 @@ import {
 } from "@/features/rondas/application/consultas";
 import { ListaPlanes } from "@/features/rondas/ui/lista-planes";
 import { RondasDeHoy } from "@/features/rondas/ui/rondas-de-hoy";
+import { buttonVariants } from "@/shared/ui/button";
 import { PageHeader } from "@/shared/ui/page-header";
 import { Skeleton } from "@/shared/ui/skeleton";
 
@@ -26,6 +29,11 @@ async function Contenido() {
       <PageHeader
         titulo="Rondas"
         descripcion="Planes de ronda por objetivo y las ejecuciones programadas para hoy."
+        acciones={
+          <Link href="/panel/rondas/nuevo" className={buttonVariants()}>
+            <Plus className="size-4" /> Nuevo plan
+          </Link>
+        }
       />
       <RondasDeHoy ejecuciones={hoy} />
       <div className="space-y-3">

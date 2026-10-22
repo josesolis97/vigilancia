@@ -117,3 +117,109 @@ export async function ejecucionesDeHoy(ahora: Date): Promise<EjecucionHoy[]> {
     planNombre: (e.snapshot as { nombre?: string }).nombre ?? "Ronda",
   }));
 }
+
+export type DetallePlanDatos = {
+  plan: FilaPlan & {
+    id: string;
+    objetivoId: string;
+    objetivoNombre: string;
+    nombre: string;
+    activo: boolean;
+    ordenObligatorio: boolean;
+  };
+  /** Puntos del plan en orden. */
+  puntos: { id: string; nombre: string }[];
+  /** Puntos activos del objetivo que aun no estan en el plan. */
+  disponibles: { id: string; nombre: string }[];
+  proximas: string[];
+};
+
+export async function obtenerPlan(
+  id: string,
+  ahora: Date,
+): Promise<DetallePlanDatos | null> {
+  const supabase = await crearClienteServidor();
+  const { data: p } = await supabase
+    .from("plan_ronda")
+    .select(
+      "id, objetivo_id, nombre, activo, orden_obligatorio, frecuencia, cada_n_horas, hora_inicio, hora_fin, horarios, ventana_min, tolerancia_min",
+    )
+    .eq("id", id)
+    .maybeSingle();
+  if (!p) return null;
+  const [objetivo, enPlan, delObjetivo, tz] = await Promise.all([
+    supabase.from("objetivo").select("nombre").eq("id", p.objetivo_id).single(),
+    supabase
+      .from("plan_ronda_punto")
+      .select("punto_control_id, orden")
+      .eq("plan_ronda_id", id)
+      .order("orden"),
+    supabase
+      .from("punto_control")
+      .select("id, nombre")
+      .eq("objetivo_id", p.objetivo_id)
+      .eq("activo", true)
+      .order("orden_sugerido", { nullsFirst: false })
+      .order("nombre"),
+    zonaDeLaEmpresa(supabase),
+  ]);
+  const todos = new Map(
+    (delObjetivo.data ?? []).map((x) => [x.id as string, x.nombre as string]),
+  );
+  // Un punto desactivado despues de agregarlo sigue en el plan: se busca su nombre aparte.
+  const idsEnPlan = (enPlan.data ?? []).map(
+    (x) => x.punto_control_id as string,
+  );
+  const faltantes = idsEnPlan.filter((x) => !todos.has(x));
+  if (faltantes.length > 0) {
+    const { data } = await supabase
+      .from("punto_control")
+      .select("id, nombre")
+      .in("id", faltantes);
+    for (const x of data ?? []) todos.set(x.id, `${x.nombre} (inactivo)`);
+  }
+  const puntos = idsEnPlan.map((pid) => ({
+    id: pid,
+    nombre: todos.get(pid) ?? "Punto",
+  }));
+  const usados = new Set(idsEnPlan);
+  const hasta = new Date(ahora.getTime() + HORIZONTE_PREVIA_HORAS * 3_600_000);
+  return {
+    plan: {
+      id: p.id,
+      objetivoId: p.objetivo_id,
+      objetivoNombre: objetivo.data?.nombre ?? "Objetivo",
+      nombre: p.nombre,
+      activo: p.activo,
+      ordenObligatorio: p.orden_obligatorio,
+      frecuencia: p.frecuencia,
+      cada_n_horas: p.cada_n_horas,
+      hora_inicio: p.hora_inicio,
+      hora_fin: p.hora_fin,
+      horarios: p.horarios,
+      ventana_min: p.ventana_min,
+      tolerancia_min: p.tolerancia_min,
+    },
+    puntos,
+    disponibles: (delObjetivo.data ?? [])
+      .filter((x) => !usados.has(x.id))
+      .map((x) => ({ id: x.id, nombre: x.nombre })),
+    proximas: p.activo
+      ? generarAgenda(aPlanAgenda(p), ahora, hasta, tz)
+          .slice(0, PROXIMAS_A_MOSTRAR)
+          .map((e) => e.programadaInicio)
+      : [],
+  };
+}
+
+export async function objetivosActivos(): Promise<
+  { id: string; nombre: string }[]
+> {
+  const supabase = await crearClienteServidor();
+  const { data } = await supabase
+    .from("objetivo")
+    .select("id, nombre")
+    .eq("activo", true)
+    .order("nombre");
+  return data ?? [];
+}
