@@ -197,6 +197,8 @@ describe("procesarCola: errores (R6.5)", () => {
       proximoIntento: 10_000 + BACKOFF_BASE_MS,
     });
     expect(r.esperaHasta).toBe(10_000 + BACKOFF_BASE_MS);
+    // Un fallo transitorio no es un error visible: sigue en la cola.
+    expect(r).toMatchObject({ enviados: 0, errores: 0 });
   });
 
   it("antes de que venza el backoff no se reintenta; despues si, y avanza la cola", async () => {
@@ -288,6 +290,51 @@ describe("procesarCola: errores (R6.5)", () => {
       estado: "error",
       errorMotivo: "novedad_rechazada",
     });
+  });
+});
+
+describe("procesarCola: adjuntos de novedades distintas", () => {
+  it("la foto de una novedad aceptada se sube aunque otra novedad haya sido rechazada", async () => {
+    const a = await nuevoAlmacen();
+    const base = {
+      dispositivoEn: "2026-01-10T12:00:00.000Z",
+    };
+    const payloadNovedad = {
+      objetivoId: "o",
+      tipoId: "t",
+      texto: "x",
+      adjuntosDeclarados: 1,
+      lat: null,
+      lng: null,
+      precisionM: null,
+    };
+    const MALA = "55555555-5555-4555-8555-555555555555";
+    const BUENA = "66666666-6666-4666-8666-666666666666";
+    const items = await a.encolarLote(
+      [
+        { ...base, tipo: "novedad", id: MALA, payload: payloadNovedad },
+        { ...base, tipo: "novedad", id: BUENA, payload: payloadNovedad },
+        {
+          ...base,
+          tipo: "adjunto",
+          payload: { novedadId: BUENA, empresaId: "e" },
+        },
+      ],
+      { 2: new Blob(["f"], { type: "image/jpeg" }) },
+    );
+    const enviados: string[] = [];
+    await procesarCola({
+      almacen: a,
+      candado: crearCandadoMemoria(),
+      transporte: async (i) => {
+        enviados.push(i.id);
+        return i.id === MALA
+          ? { ok: false, clase: "permanente", motivo: "tipo_inactivo" }
+          : OK;
+      },
+    });
+    expect(enviados).toContain(items[2].id);
+    expect(await a.obtener(items[2].id)).toBeUndefined();
   });
 });
 

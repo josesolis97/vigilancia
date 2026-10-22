@@ -55,6 +55,17 @@ describe("almacen IndexedDB: encolar (R6.2)", () => {
     expect(lista.map((i) => i.id)).toEqual([x.id, y.id, z.id]);
   });
 
+  it("listar ordena por creadoSeq y no por id (ids en orden inverso al de captura)", async () => {
+    const a = await abrir(nuevoNombre());
+    const ids = [
+      "ffffffff-ffff-4fff-8fff-ffffffffffff",
+      "88888888-8888-4888-8888-888888888888",
+      "00000000-0000-4000-8000-000000000000",
+    ];
+    for (const id of ids) await a.encolar({ ...escaneo(), id });
+    expect((await a.listar()).map((i) => i.id)).toEqual(ids);
+  });
+
   it("el item nace pendiente, sin intentos ni error", async () => {
     const a = await abrir(nuevoNombre());
     const i = await a.encolar(escaneo());
@@ -317,5 +328,14 @@ describe("almacen IndexedDB: cache offline (objetivos, puntos, ejecuciones, tipo
     await a.vaciarCache();
     expect(await a.leerCache("objetivos")).toBeUndefined();
     expect((await a.listar()).length).toBe(1);
+  });
+
+  it("vaciarCache no reinicia el contador de secuencia (el FIFO no se rompe)", async () => {
+    const a = await abrir(nuevoNombre());
+    await a.encolar(escaneo("a"));
+    await a.encolar(escaneo("b"));
+    await a.vaciarCache();
+    const c = await a.encolar(escaneo("c"));
+    expect(c.creadoSeq).toBe(3);
   });
 });
