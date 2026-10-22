@@ -38,6 +38,9 @@ describe("PuntosRonda", () => {
     const items = screen.getAllByRole("listitem");
     expect(within(items[1]).getByText("Siguiente")).toBeInTheDocument();
     expect(within(items[2]).queryByText("Siguiente")).not.toBeInTheDocument();
+    // El siguiente no repite "Pendiente"; los demas pendientes si lo muestran.
+    expect(within(items[1]).queryByText("Pendiente")).not.toBeInTheDocument();
+    expect(within(items[2]).getByText("Pendiente")).toBeInTheDocument();
     expect(screen.getByText(/en este orden/i)).toBeInTheDocument();
   });
 

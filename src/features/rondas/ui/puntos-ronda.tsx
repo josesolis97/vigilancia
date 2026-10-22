@@ -54,16 +54,18 @@ export function PuntosRonda({
                 {p.orden}
               </span>
             )}
-            <span className="min-w-0 flex-1 truncate text-base font-semibold">
+            <span className="min-w-0 flex-1 text-base leading-tight font-semibold break-words">
               {p.nombre}
             </span>
             <span className="flex shrink-0 gap-1.5">
               {siguiente?.id === p.id && (
                 <StatusBadge tono="info">Siguiente</StatusBadge>
               )}
-              <StatusBadge tono={p.escaneado ? "ok" : "neutro"}>
-                {p.escaneado ? "Escaneado" : "Pendiente"}
-              </StatusBadge>
+              {(p.escaneado || siguiente?.id !== p.id) && (
+                <StatusBadge tono={p.escaneado ? "ok" : "neutro"}>
+                  {p.escaneado ? "Escaneado" : "Pendiente"}
+                </StatusBadge>
+              )}
             </span>
           </li>
         ))}
