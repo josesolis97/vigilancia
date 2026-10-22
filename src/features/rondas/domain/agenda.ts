@@ -102,6 +102,18 @@ function minutosDelDia(plan: PlanAgenda): number[] {
   return minutos;
 }
 
+/** [00:00, 24:00) del dia local de "ahora" en la zona dada (para listar "las de hoy"). */
+export function rangoDiaLocal(
+  ahora: Date,
+  tz: string,
+): { desde: Date; hasta: Date } {
+  const dia = fechaLocal(ahora.getTime(), tz);
+  return {
+    desde: new Date(instanteLocal(dia, 0, tz)),
+    hasta: new Date(instanteLocal(desplazarDias(dia, 1), 0, tz)),
+  };
+}
+
 /**
  * Ejecuciones con inicio en [desde, hasta), ordenadas. Pura e idempotente:
  * rangos contiguos concatenados equivalen al rango completo.

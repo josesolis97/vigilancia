@@ -88,7 +88,8 @@ describe("itemsVisibles", () => {
       (i) => i.etiqueta,
     );
     expect(deshabilitados).toEqual(
-      expect.arrayContaining(["Rondas", "Novedades", "Reportes"]),
+      expect.arrayContaining(["Novedades", "Reportes"]),
     );
+    expect(deshabilitados).not.toContain("Rondas");
   });
 });

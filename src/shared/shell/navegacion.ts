@@ -42,7 +42,7 @@ export const ITEMS_PANEL: ItemNavegacion[] = [
     etiqueta: "Rondas",
     href: "/panel/rondas",
     icono: ClipboardCheck,
-    habilitado: false,
+    habilitado: true,
   },
   {
     etiqueta: "Novedades",

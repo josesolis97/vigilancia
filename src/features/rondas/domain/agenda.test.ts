@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { generarAgenda, type PlanAgenda } from "./agenda";
+import { generarAgenda, rangoDiaLocal, type PlanAgenda } from "./agenda";
 
 const AR = "America/Argentina/Buenos_Aires";
 // Dia local AR 2026-10-21: 00:00 AR = 03:00Z (AR no tiene DST, UTC-3).
@@ -155,5 +155,19 @@ describe("generarAgenda - zona horaria", () => {
     const plan: PlanAgenda = { ...fijos, horarios: ["23:30"] };
     const r = generarAgenda(plan, DIA_DESDE, DIA_HASTA, AR);
     expect(inicios(r)).toEqual(["2026-10-22T02:30:00.000Z"]);
+  });
+});
+
+describe("rangoDiaLocal", () => {
+  it("devuelve el dia calendario local (23:30 AR sigue siendo el mismo dia)", () => {
+    const r = rangoDiaLocal(new Date("2026-10-22T02:30:00Z"), AR); // 23:30 del 21/10 AR
+    expect(r.desde.toISOString()).toBe("2026-10-21T03:00:00.000Z");
+    expect(r.hasta.toISOString()).toBe("2026-10-22T03:00:00.000Z");
+  });
+
+  it("respeta un dia de 23 h por DST", () => {
+    const r = rangoDiaLocal(new Date("2026-03-29T12:00:00Z"), "Europe/Madrid");
+    expect(r.desde.toISOString()).toBe("2026-03-28T23:00:00.000Z");
+    expect(r.hasta.toISOString()).toBe("2026-03-29T22:00:00.000Z");
   });
 });
