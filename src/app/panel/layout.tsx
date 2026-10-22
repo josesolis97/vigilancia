@@ -5,16 +5,28 @@ import {
   cerrarSesion,
   obtenerSesion,
 } from "@/features/auth/application/sesion";
+import { obtenerMarca } from "@/features/marca/application/consultas";
+import { EstilosMarca } from "@/features/marca/ui/estilos-marca";
 import { PanelShell } from "@/shared/shell/panel-shell";
 import { Skeleton } from "@/shared/ui/skeleton";
 
 async function ConSesion({ children }: { children: ReactNode }) {
-  const sesion = await obtenerSesion();
+  const [sesion, marca] = await Promise.all([obtenerSesion(), obtenerMarca()]);
   if (!sesion) redirect("/login");
   return (
-    <PanelShell sesion={sesion} cerrarSesion={cerrarSesion}>
-      {children}
-    </PanelShell>
+    <>
+      <EstilosMarca marca={marca} />
+      <PanelShell
+        sesion={{
+          ...sesion,
+          empresaNombre: marca?.nombreVisible ?? sesion.empresaNombre,
+          logoUrl: marca?.logoUrl ?? null,
+        }}
+        cerrarSesion={cerrarSesion}
+      >
+        {children}
+      </PanelShell>
+    </>
   );
 }
 

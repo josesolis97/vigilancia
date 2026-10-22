@@ -60,7 +60,7 @@ export const ITEMS_PANEL: ItemNavegacion[] = [
     etiqueta: "Configuración",
     href: "/panel/configuracion",
     icono: Settings,
-    habilitado: false,
+    habilitado: true,
     soloAdmin: true,
   },
 ];
