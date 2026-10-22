@@ -118,6 +118,8 @@ type Escaneo = {
   dispositivoEn: Date;
   ronda: string | null;
   id?: string;
+  /** Hora del reloj del dispositivo al enviar; undefined = no se manda el parametro. */
+  enviadoEn?: Date | null;
 };
 function escanear(c: SupabaseClient, e: Escaneo) {
   const co = coordDe(e.punto);
@@ -129,6 +131,9 @@ function escanear(c: SupabaseClient, e: Escaneo) {
     p_lng: co.lng,
     p_precision_m: e.precisionM ?? 10,
     p_dispositivo_en: e.dispositivoEn.toISOString(),
+    ...(e.enviadoEn === undefined
+      ? {}
+      : { p_enviado_en: e.enviadoEn?.toISOString() ?? null }),
   });
 }
 const enMin = (inicio: Date, m: number) => new Date(inicio.getTime() + m * MIN);
@@ -667,6 +672,73 @@ describe("registrar_escaneo: contrato", () => {
       ronda: id,
     });
     expect(r.data.reloj_sospechoso).toBe(true);
+  });
+
+  describe("reloj_sospechoso con p_enviado_en (escaneo offline sincronizado tarde)", () => {
+    it.each(fixtures.reloj.casos)("paridad con TS: $nombre", async (caso) => {
+      await ingreso(guardiaX);
+      const { id } = await crearEjecucion(PLAN_LIBRE, enMin(new Date(), -3));
+      const ahora = Date.now();
+      const r = await escanear(guardiaX, {
+        punto: "A",
+        dispositivoEn: new Date(ahora - caso.dispositivoMinAntes * MIN),
+        ronda: id,
+        enviadoEn:
+          caso.enviadoMinAntes === null
+            ? undefined
+            : new Date(ahora - caso.enviadoMinAntes * MIN),
+      });
+      expect(r.error).toBeNull();
+      expect(r.data.reloj_sospechoso).toBe(caso.esperado);
+    });
+
+    it("p_enviado_en explicitamente null equivale a no mandarlo (compat)", async () => {
+      await ingreso(guardiaX);
+      const { id } = await crearEjecucion(PLAN_LIBRE, enMin(new Date(), -3));
+      const r = await escanear(guardiaX, {
+        punto: "A",
+        dispositivoEn: new Date(Date.now() - 30 * MIN),
+        ronda: id,
+        enviadoEn: null,
+      });
+      expect(r.error).toBeNull();
+      expect(r.data.reloj_sospechoso).toBe(true);
+    });
+
+    it("un escaneo valido dentro de la ventana, sincronizado despues del cierre, no marca el reloj", async () => {
+      await ingreso(guardiaX);
+      // Ronda iniciada hace 40 min (ventana 10 + tolerancia 5): ya cerro.
+      const { id, inicio } = await crearEjecucion(
+        PLAN_LIBRE,
+        enMin(new Date(), -40),
+      );
+      const r = await escanear(guardiaX, {
+        punto: "A",
+        dispositivoEn: enMin(inicio, 5),
+        ronda: id,
+        enviadoEn: new Date(),
+      });
+      expect(r.data).toMatchObject({ valido: true, reloj_sospechoso: false });
+      expect((await estadoDe(id)).sincronizada_tarde).toBe(true);
+    });
+
+    it("la respuesta de un reenvio del mismo UUID no recalcula el reloj", async () => {
+      await ingreso(guardiaX);
+      const { id } = await crearEjecucion(PLAN_LIBRE, enMin(new Date(), -3));
+      const base = {
+        punto: "A",
+        dispositivoEn: new Date(),
+        ronda: id,
+        id: randomUUID(),
+      };
+      const r1 = await escanear(guardiaX, { ...base, enviadoEn: new Date() });
+      const r2 = await escanear(guardiaX, {
+        ...base,
+        enviadoEn: new Date(Date.now() - 60 * MIN),
+      });
+      expect(r1.data.reloj_sospechoso).toBe(false);
+      expect(r2.data).toEqual(r1.data);
+    });
   });
 
   it("dos envios simultaneos del mismo UUID dejan 1 fila y ambos responden ok", async () => {

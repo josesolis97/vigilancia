@@ -45,6 +45,12 @@ export type EntradaEscaneo = {
   puntosContados: string[];
   ubicacion: { lat: number; lng: number; precisionM: number };
   dispositivoEn: Date;
+  /**
+   * Hora del reloj del dispositivo al ENVIAR (no al capturar). Con la cola offline un escaneo
+   * puede llegar horas despues: el desfasaje de reloj (R4.7) se mide contra el momento del
+   * envio. Sin ella (clientes viejos) se usa dispositivoEn.
+   */
+  enviadoEn?: Date;
   servidorEn: Date;
   precisionMaxM: number;
   umbralRelojMin: number;
@@ -58,8 +64,9 @@ export type ResultadoValidacion = {
 };
 
 export function validarEscaneo(e: EntradaEscaneo): ResultadoValidacion {
+  const relojDispositivo = e.enviadoEn ?? e.dispositivoEn;
   const relojSospechoso =
-    Math.abs(e.servidorEn.getTime() - e.dispositivoEn.getTime()) >
+    Math.abs(e.servidorEn.getTime() - relojDispositivo.getTime()) >
     e.umbralRelojMin * 60_000;
 
   if (!e.punto) {

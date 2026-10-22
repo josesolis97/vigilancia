@@ -270,5 +270,53 @@
         "distanciaM": 31
       }
     }
-  ]
+  ],
+  "reloj": {
+    "descripcion": "reloj_sospechoso (R4.7): |servidor - hora de envio del dispositivo| > umbral. Sin hora de envio (cliente viejo) se usa dispositivo_en. Minutos ANTES de la hora del servidor (negativo = adelantado).",
+    "umbralMin": 10,
+    "casos": [
+      {
+        "nombre": "sin hora de envio: dispositivo 11 min atrasado es sospechoso",
+        "dispositivoMinAntes": 11,
+        "enviadoMinAntes": null,
+        "esperado": true
+      },
+      {
+        "nombre": "sin hora de envio: dispositivo 9 min atrasado no es sospechoso",
+        "dispositivoMinAntes": 9,
+        "enviadoMinAntes": null,
+        "esperado": false
+      },
+      {
+        "nombre": "sin hora de envio: dispositivo 11 min adelantado es sospechoso",
+        "dispositivoMinAntes": -11,
+        "enviadoMinAntes": null,
+        "esperado": true
+      },
+      {
+        "nombre": "offline: capturado hace 3 h y enviado ahora NO es sospechoso",
+        "dispositivoMinAntes": 180,
+        "enviadoMinAntes": 0,
+        "esperado": false
+      },
+      {
+        "nombre": "offline: reloj 11 min atrasado al enviar es sospechoso",
+        "dispositivoMinAntes": 180,
+        "enviadoMinAntes": 11,
+        "esperado": true
+      },
+      {
+        "nombre": "offline: reloj 9 min atrasado al enviar no es sospechoso",
+        "dispositivoMinAntes": 180,
+        "enviadoMinAntes": 9,
+        "esperado": false
+      },
+      {
+        "nombre": "offline: reloj 11 min adelantado al enviar es sospechoso",
+        "dispositivoMinAntes": 180,
+        "enviadoMinAntes": -11,
+        "esperado": true
+      }
+    ]
+  }
 }

@@ -203,6 +203,77 @@ describe("validarEscaneo: reloj sospechoso (R4.7)", () => {
   });
 });
 
+describe("validarEscaneo: reloj sospechoso con fixtures compartidas con SQL", () => {
+  it.each(fixtures.reloj.casos)("$nombre", (caso) => {
+    const base = entradaBase();
+    const servidorEn = min(200);
+    const r = validarEscaneo({
+      ...base,
+      servidorEn,
+      umbralRelojMin: fixtures.reloj.umbralMin,
+      dispositivoEn: new Date(servidorEn.getTime() - caso.dispositivoMinAntes * 60_000),
+      enviadoEn:
+        caso.enviadoMinAntes === null
+          ? undefined
+          : new Date(servidorEn.getTime() - caso.enviadoMinAntes * 60_000),
+    });
+    expect(r.relojSospechoso).toBe(caso.esperado);
+  });
+});
+
+describe("validarEscaneo: reloj sospechoso con hora de envio (R4.7, escaneo offline)", () => {
+  it("un escaneo sincronizado horas despues NO es sospechoso si el reloj coincide al enviar", () => {
+    const base = entradaBase();
+    const servidorEn = new Date(base.dispositivoEn.getTime() + 3 * 3_600_000);
+    const r = validarEscaneo({
+      ...base,
+      servidorEn,
+      enviadoEn: new Date(servidorEn.getTime() + 2_000),
+    });
+    expect(r.relojSospechoso).toBe(false);
+    expect(r.valido).toBe(true);
+  });
+
+  it("mide servidor menos hora de envio: 10 min exactos no es sospechoso", () => {
+    const base = entradaBase();
+    const r = validarEscaneo({
+      ...base,
+      enviadoEn: new Date(base.servidorEn.getTime() - 10 * 60_000),
+    });
+    expect(r.relojSospechoso).toBe(false);
+  });
+
+  it("es sospechoso si el reloj esta atrasado mas que el umbral al enviar", () => {
+    const base = entradaBase();
+    const r = validarEscaneo({
+      ...base,
+      enviadoEn: new Date(base.servidorEn.getTime() - 10 * 60_000 - 1),
+    });
+    expect(r.relojSospechoso).toBe(true);
+  });
+
+  it("es sospechoso si el reloj esta adelantado mas que el umbral al enviar", () => {
+    const base = entradaBase();
+    const r = validarEscaneo({
+      ...base,
+      enviadoEn: new Date(base.servidorEn.getTime() + 10 * 60_000 + 1),
+    });
+    expect(r.relojSospechoso).toBe(true);
+  });
+
+  it("token desconocido tambien usa la hora de envio", () => {
+    const base = entradaBase();
+    const servidorEn = min(180);
+    const r = validarEscaneo({
+      ...base,
+      punto: null,
+      servidorEn,
+      enviadoEn: servidorEn,
+    });
+    expect(r.relojSospechoso).toBe(false);
+  });
+});
+
 describe("validarEscaneo: borde inferior de la ventana", () => {
   it("un escaneo exactamente en el inicio es valido", () => {
     const base = entradaBase();
