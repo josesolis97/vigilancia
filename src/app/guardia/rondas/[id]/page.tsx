@@ -5,9 +5,9 @@ import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
 
-import { registrarEscaneo } from "@/features/rondas/application/acciones-escaneo";
+import { obtenerContextoFichaje } from "@/features/fichaje/application/consultas";
+import { RondaConCola } from "@/features/offline-sync/ui/pantallas-con-cola";
 import { obtenerRondaGuardia } from "@/features/rondas/application/consultas-guardia";
-import { RondaContainer } from "@/features/rondas/ui/ronda-container";
 import { buttonVariants } from "@/shared/ui/button";
 import { Skeleton } from "@/shared/ui/skeleton";
 
@@ -16,15 +16,18 @@ export const metadata: Metadata = { title: "Ronda" };
 async function Contenido({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   await connection();
-  const datos = await obtenerRondaGuardia(id);
+  const [datos, { turno }] = await Promise.all([
+    obtenerRondaGuardia(id),
+    obtenerContextoFichaje(),
+  ]);
   if (!datos) notFound();
   return (
-    <RondaContainer
+    <RondaConCola
+      turnoBase={turno}
       ronda={datos.ronda}
       ahora={new Date().toISOString()}
       tz={datos.tz}
       precisionMaxM={datos.precisionMaxM}
-      enviar={registrarEscaneo}
     />
   );
 }

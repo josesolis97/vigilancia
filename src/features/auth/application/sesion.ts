@@ -10,6 +10,8 @@ export type SesionUsuario = {
   nombre: string;
   rol: RolUsuario;
   empresaNombre: string;
+  empresaId: string;
+  userId: string;
 };
 
 /** Datos para el chrome (sidebar/menu de usuario). RLS limita a la propia empresa. */
@@ -27,6 +29,8 @@ export async function obtenerSesion(): Promise<SesionUsuario | null> {
     nombre: (perfil.data?.nombre as string | undefined) ?? "Usuario",
     rol,
     empresaNombre: (empresa.data?.nombre as string | undefined) ?? "Vigilancia",
+    empresaId: (data?.claims?.empresa_id as string | undefined) ?? "",
+    userId: id,
   };
 }
 

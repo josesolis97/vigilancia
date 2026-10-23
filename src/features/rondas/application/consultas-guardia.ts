@@ -77,32 +77,22 @@ async function aRondas(
 const COLUMNAS =
   "id, programada_inicio, ventana_fin, estado, sincronizada_tarde, snapshot";
 
-/** Rondas de hoy del objetivo del turno abierto. Sin turno: null. */
-export async function rondasDelTurno(ahora: Date): Promise<{
-  objetivoNombre: string;
-  rondas: RondaGuardia[];
-  tz: string;
-} | null> {
-  const supabase = await crearClienteServidor();
-  const { data: turno } = await supabase
-    .from("turno_abierto")
-    .select("objetivo_id")
-    .maybeSingle();
-  if (!turno) return null;
+/** Rondas de hoy de un objetivo (RLS limita a los objetivos asignados). */
+export async function rondasDeObjetivo(
+  supabase: Supabase,
+  objetivoId: string,
+  ahora: Date,
+): Promise<{ objetivoNombre: string; rondas: RondaGuardia[]; tz: string }> {
   const [empresa, objetivo] = await Promise.all([
     supabase.from("empresa").select("tz").maybeSingle(),
-    supabase
-      .from("objetivo")
-      .select("nombre")
-      .eq("id", turno.objetivo_id)
-      .single(),
+    supabase.from("objetivo").select("nombre").eq("id", objetivoId).single(),
   ]);
   const tz = empresa.data?.tz ?? TZ_POR_DEFECTO;
   const { desde, hasta } = rangoDiaLocal(ahora, tz);
   const { data } = await supabase
     .from("ronda_ejecucion")
     .select(COLUMNAS)
-    .eq("objetivo_id", turno.objetivo_id)
+    .eq("objetivo_id", objetivoId)
     .gte("programada_inicio", desde.toISOString())
     .lt("programada_inicio", hasta.toISOString())
     .order("programada_inicio");

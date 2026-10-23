@@ -10,6 +10,8 @@ type Props = {
   empresaNombre: string;
   logoUrl?: string | null;
   cerrarSesion: () => Promise<void>;
+  /** Barra de estado de sincronizacion, bajo la cabecera. */
+  estadoSync?: ReactNode;
   children: ReactNode;
 };
 
@@ -19,6 +21,7 @@ export function GuardiaShell({
   empresaNombre,
   logoUrl,
   cerrarSesion,
+  estadoSync,
   children,
 }: Props) {
   return (
@@ -50,6 +53,7 @@ export function GuardiaShell({
         </form>
       </header>
       <main id="contenido" className="flex flex-1 flex-col px-4 pt-5 pb-6">
+        {estadoSync}
         {children}
       </main>
     </div>

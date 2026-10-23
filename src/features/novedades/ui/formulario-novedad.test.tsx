@@ -15,11 +15,10 @@ import {
 } from "@/features/fichaje/application/ubicacion-port";
 
 import type {
-  RegistrarNovedad,
-  ResultadoRegistro,
-} from "../application/registrar";
+  DatosNovedadForm,
+  ResultadoNovedadCola,
+} from "@/features/offline-sync/application/adaptadores";
 import { ImagenInvalidaError } from "../infrastructure/comprimir-imagen";
-import type { SubidorAdjuntos } from "../infrastructure/subidor-adjuntos";
 import { FormularioNovedad } from "./formulario-novedad";
 
 vi.mock("next/link", () => ({
@@ -61,15 +60,15 @@ const tipos = [
   },
 ];
 
-const okRegistro: ResultadoRegistro = {
+type Enviar = (d: DatosNovedadForm) => Promise<ResultadoNovedadCola>;
+const okRegistro: ResultadoNovedadCola = {
   ok: true,
-  novedadId: "nov",
-  empresaId: "emp",
+  estado: "registrada",
+  fotosPendientes: 0,
 };
 
 function montar(props: Partial<Parameters<typeof FormularioNovedad>[0]> = {}) {
-  const registrar = vi.fn<RegistrarNovedad>(async () => okRegistro);
-  const subir = vi.fn<SubidorAdjuntos["subir"]>(async () => ({ ok: true }));
+  const registrar = vi.fn<Enviar>(async () => okRegistro);
   const enTurno = vi.fn(async () => ({
     lat: -34.6,
     lng: -58.4,
@@ -85,14 +84,13 @@ function montar(props: Partial<Parameters<typeof FormularioNovedad>[0]> = {}) {
       objetivoId="obj-1"
       objetivoNombre="Planta Norte"
       tipos={tipos}
-      registrar={registrar}
-      subidor={{ subir }}
+      enviar={registrar}
       ubicacion={ubicacion}
       comprimir={comprimir}
       {...props}
     />,
   );
-  return { registrar, subir, enTurno, comprimir };
+  return { registrar, enTurno, comprimir };
 }
 
 const archivo = (n: string, tipo = "image/jpeg") =>
@@ -231,8 +229,8 @@ describe("FormularioNovedad: fotos", () => {
 });
 
 describe("FormularioNovedad: envio", () => {
-  it("registra con la ubicacion puntual, declara las fotos y las sube", async () => {
-    const { registrar, subir, enTurno } = montar();
+  it("envia con la ubicacion puntual y las fotos comprimidas como Blob", async () => {
+    const { registrar, enTurno } = montar();
     await elegir("t2", "Forzaron la reja");
     await userEvent.upload(
       screen.getByLabelText(/agregar fotos/i),
@@ -244,26 +242,22 @@ describe("FormularioNovedad: envio", () => {
     await enviar();
     expect(await screen.findByText("Novedad registrada")).toBeInTheDocument();
     expect(enTurno).toHaveBeenCalledTimes(1);
-    expect(registrar).toHaveBeenCalledWith(
-      expect.objectContaining({
-        objetivoId: "obj-1",
-        tipoId: "t2",
-        texto: "Forzaron la reja",
-        adjuntosDeclarados: 1,
-        posicion: { lat: -34.6, lng: -58.4, precisionM: 9 },
-      }),
-    );
-    expect(subir).toHaveBeenCalledTimes(1);
-    expect(subir).toHaveBeenCalledWith(
-      expect.objectContaining({ empresaId: "emp", novedadId: "nov" }),
-    );
+    const datos = registrar.mock.calls[0][0];
+    expect(datos).toMatchObject({
+      objetivoId: "obj-1",
+      tipoId: "t2",
+      texto: "Forzaron la reja",
+      posicion: { lat: -34.6, lng: -58.4, precisionM: 9 },
+    });
+    expect(datos.fotos).toHaveLength(1);
+    expect(datos.fotos[0]).toBeInstanceOf(Blob);
     expect(screen.getByRole("link", { name: /ver el libro/i })).toHaveAttribute(
       "href",
       "/guardia/novedades",
     );
   });
 
-  it("sin permiso de ubicacion igual registra (ubicacion opcional)", async () => {
+  it("sin permiso de ubicacion igual envia (ubicacion opcional)", async () => {
     const enTurno = vi.fn(async () => {
       throw new UbicacionError("permiso_denegado");
     });
@@ -276,15 +270,15 @@ describe("FormularioNovedad: envio", () => {
     );
   });
 
-  it("sin turno (gate) registra sin ubicacion y deja que el servidor decida", async () => {
+  it("sin turno (gate) no toca el GPS y deja que decida el servidor", async () => {
     const enTurno = vi.fn(async () => {
       throw new SinTurnoError();
     });
-    const registrar = vi.fn<RegistrarNovedad>(async () => ({
+    const registrar = vi.fn<Enviar>(async () => ({
       ok: false,
       motivo: "sin_turno_abierto",
     }));
-    montar({ ubicacion: { enTurno }, registrar });
+    montar({ ubicacion: { enTurno }, enviar: registrar });
     await elegir("t1");
     await enviar();
     expect(await screen.findByRole("alert")).toHaveTextContent(
@@ -295,12 +289,43 @@ describe("FormularioNovedad: envio", () => {
     );
   });
 
+  it("guardada sin conexion: lo dice y no la presenta como registrada", async () => {
+    montar({
+      enviar: async () => ({
+        ok: true,
+        estado: "guardada",
+        fotosPendientes: 2,
+      }),
+    });
+    await elegir("t1");
+    await enviar();
+    expect(await screen.findByText("Novedad guardada")).toBeInTheDocument();
+    expect(screen.queryByText("Novedad registrada")).toBeNull();
+    expect(
+      screen.getByText(/se enviará cuando haya conexión/i),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/con 2 fotos/i)).toBeInTheDocument();
+  });
+
+  it("registrada con fotos que siguen en cola: avisa cuantas faltan", async () => {
+    montar({
+      enviar: async () => ({
+        ok: true,
+        estado: "registrada",
+        fotosPendientes: 1,
+      }),
+    });
+    await elegir("t1");
+    await enviar();
+    expect(await screen.findByText(/falta subir 1 foto:/i)).toBeInTheDocument();
+  });
+
   it("un rechazo del servidor se explica y el formulario conserva lo escrito", async () => {
-    const registrar = vi.fn<RegistrarNovedad>(async () => ({
+    const registrar = vi.fn<Enviar>(async () => ({
       ok: false,
       motivo: "tipo_inactivo",
     }));
-    montar({ registrar });
+    montar({ enviar: registrar });
     await elegir("t1", "Texto largo");
     await enviar();
     expect(await screen.findByRole("alert")).toHaveTextContent(
@@ -311,10 +336,10 @@ describe("FormularioNovedad: envio", () => {
 
   it("reintentar tras un error reutiliza el mismo UUID (idempotente)", async () => {
     const registrar = vi
-      .fn<RegistrarNovedad>()
+      .fn<Enviar>()
       .mockResolvedValueOnce({ ok: false, motivo: "error" })
       .mockResolvedValueOnce(okRegistro);
-    montar({ registrar });
+    montar({ enviar: registrar });
     await elegir("t1");
     await enviar();
     await screen.findByRole("alert");
@@ -325,11 +350,9 @@ describe("FormularioNovedad: envio", () => {
   });
 
   it("deshabilita el boton mientras se envia (sin doble envio)", async () => {
-    let terminar: (r: ResultadoRegistro) => void = () => {};
-    const registrar = vi.fn<RegistrarNovedad>(
-      () => new Promise((r) => (terminar = r)),
-    );
-    montar({ registrar });
+    let terminar: (r: ResultadoNovedadCola) => void = () => {};
+    const registrar = vi.fn<Enviar>(() => new Promise((r) => (terminar = r)));
+    montar({ enviar: registrar });
     await elegir("t1");
     await enviar();
     await waitFor(() =>
@@ -342,50 +365,10 @@ describe("FormularioNovedad: envio", () => {
     expect(registrar).toHaveBeenCalledTimes(1);
   });
 
-  it("si una foto no sube, avisa cuantas faltan y permite reintentar con el mismo adjunto", async () => {
-    const subir = vi
-      .fn<SubidorAdjuntos["subir"]>()
-      .mockResolvedValueOnce({ ok: false, motivo: "reintentable" })
-      .mockResolvedValueOnce({ ok: true });
-    montar({ subidor: { subir } });
-    await elegir("t2", "Forzaron la reja");
-    await userEvent.upload(
-      screen.getByLabelText(/agregar fotos/i),
-      archivo("a.jpg"),
-    );
-    await waitFor(() =>
-      expect(screen.getAllByRole("img", { name: /foto \d/i })).toHaveLength(1),
-    );
-    await enviar();
-    expect(await screen.findByText(/falta subir 1 foto/i)).toBeInTheDocument();
-    expect(screen.getByText("Novedad registrada")).toBeInTheDocument();
-    await userEvent.click(
-      screen.getByRole("button", { name: /reintentar subir/i }),
-    );
-    await waitFor(() => expect(screen.queryByText(/falta subir/i)).toBeNull());
-    expect(subir).toHaveBeenCalledTimes(2);
-    expect(subir.mock.calls[0][0].adjuntoId).toBe(
-      subir.mock.calls[1][0].adjuntoId,
-    );
-  });
-
-  it("envia la hora del dispositivo en ISO (para la cola offline futura)", async () => {
-    const { registrar } = montar();
-    const antes = Date.now();
-    await elegir("t1");
-    await enviar();
-    await screen.findByText("Novedad registrada");
-    const t = new Date(registrar.mock.calls[0][0].dispositivoEn).getTime();
-    expect(t).toBeGreaterThanOrEqual(antes - 1000);
-    expect(t).toBeLessThanOrEqual(Date.now() + 1000);
-  });
-
   it("un segundo submit mientras se envia se ignora", async () => {
-    let terminar: (r: ResultadoRegistro) => void = () => {};
-    const registrar = vi.fn<RegistrarNovedad>(
-      () => new Promise((r) => (terminar = r)),
-    );
-    montar({ registrar });
+    let terminar: (r: ResultadoNovedadCola) => void = () => {};
+    const registrar = vi.fn<Enviar>(() => new Promise((r) => (terminar = r)));
+    montar({ enviar: registrar });
     await elegir("t1");
     const form = screen
       .getByRole("button", { name: /registrar novedad/i })
@@ -400,27 +383,7 @@ describe("FormularioNovedad: envio", () => {
     await screen.findByText("Novedad registrada");
   });
 
-  it("faltan varias fotos: lo dice en plural", async () => {
-    const subir = vi.fn<SubidorAdjuntos["subir"]>(async () => ({
-      ok: false,
-      motivo: "reintentable",
-    }));
-    montar({ subidor: { subir } });
-    await elegir("t1");
-    await userEvent.upload(screen.getByLabelText(/agregar fotos/i), [
-      archivo("a.jpg"),
-      archivo("b.jpg"),
-    ]);
-    await waitFor(() =>
-      expect(screen.getAllByRole("img", { name: /foto [0-9]/i })).toHaveLength(
-        2,
-      ),
-    );
-    await enviar();
-    expect(await screen.findByText(/falta subir 2 fotos/i)).toBeInTheDocument();
-  });
-
-  it("'Registrar otra' descarta las fotos del envio anterior", async () => {
+  it("Registrar otra descarta las fotos del envio anterior", async () => {
     montar();
     await elegir("t1");
     await userEvent.upload(
@@ -443,7 +406,7 @@ describe("FormularioNovedad: envio", () => {
     expect(screen.getByText("(0/10)", { exact: false })).toBeInTheDocument();
   });
 
-  it("'Registrar otra' limpia el formulario y genera un UUID nuevo", async () => {
+  it("Registrar otra limpia el formulario y genera un UUID nuevo", async () => {
     const { registrar } = montar();
     await elegir("t1", "Primera");
     await enviar();

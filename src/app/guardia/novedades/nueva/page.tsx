@@ -5,7 +5,8 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 
 import { contextoNovedadGuardia } from "@/features/novedades/application/consultas";
-import { NovedadContainer } from "@/features/novedades/ui/novedad-container";
+import { obtenerContextoFichaje } from "@/features/fichaje/application/consultas";
+import { NovedadConCola } from "@/features/offline-sync/ui/pantallas-con-cola";
 import { buttonVariants } from "@/shared/ui/button";
 import { EmptyState } from "@/shared/ui/empty-state";
 import { Skeleton } from "@/shared/ui/skeleton";
@@ -14,7 +15,10 @@ export const metadata: Metadata = { title: "Registrar novedad" };
 
 async function Contenido() {
   await connection();
-  const { objetivo, tipos } = await contextoNovedadGuardia();
+  const [{ objetivo, tipos }, { turno }] = await Promise.all([
+    contextoNovedadGuardia(),
+    obtenerContextoFichaje(),
+  ]);
   if (!objetivo) {
     return (
       <EmptyState
@@ -31,7 +35,8 @@ async function Contenido() {
     );
   }
   return (
-    <NovedadContainer
+    <NovedadConCola
+      turnoBase={turno}
       objetivoId={objetivo.id}
       objetivoNombre={objetivo.nombre}
       tipos={tipos}

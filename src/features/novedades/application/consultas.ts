@@ -64,6 +64,16 @@ async function enriquecer(
   });
 }
 
+/** Tipos de novedad de la empresa (activos e inactivos; el selector oculta los inactivos). */
+export async function tiposDeNovedad(): Promise<TipoElegible[]> {
+  const supabase = await crearClienteServidor();
+  const { data } = await supabase
+    .from("tipo_novedad")
+    .select("id, nombre, gravedad, requiere_foto, activo")
+    .order("nombre");
+  return (data ?? []) as TipoElegible[];
+}
+
 /** Turno abierto del guardia + tipos para el selector (RLS: solo su empresa). */
 export async function contextoNovedadGuardia() {
   const supabase = await crearClienteServidor();

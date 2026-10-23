@@ -9,10 +9,9 @@ import {
 import { obtenerContextoFichaje } from "@/features/fichaje/application/consultas";
 import { obtenerMarca } from "@/features/marca/application/consultas";
 import { EstilosMarca } from "@/features/marca/ui/estilos-marca";
-import { registrarEscaneo } from "@/features/rondas/application/acciones-escaneo";
+import { EscaneoConCola } from "@/features/offline-sync/ui/pantallas-con-cola";
 import { extraerToken } from "@/features/rondas/domain/token-qr";
 import { AvisoEscaneo } from "@/features/rondas/ui/aviso-escaneo";
-import { EscaneoDirecto } from "@/features/rondas/ui/escaneo-directo";
 import { GuardiaShell } from "@/shared/shell/guardia-shell";
 import { Skeleton } from "@/shared/ui/skeleton";
 
@@ -82,10 +81,10 @@ async function Contenido({ params }: { params: Promise<{ token: string }> }) {
     );
   }
   return envolver(
-    <EscaneoDirecto
+    <EscaneoConCola
       token={token}
-      enviar={registrarEscaneo}
       precisionMaxM={precisionMaxM}
+      turnoBase={turno}
     />,
   );
 }

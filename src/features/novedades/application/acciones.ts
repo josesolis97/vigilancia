@@ -5,43 +5,11 @@ import { revalidatePath } from "next/cache";
 import { crearClienteServidor } from "@/shared/supabase/servidor";
 
 import { validarCorreccion } from "../domain/validar-novedad";
-import {
-  motivoDeErrorNovedad,
-  MSG_NOVEDAD,
-  type DatosNovedadEnvio,
-  type ResultadoRegistro,
-} from "./registrar";
+import { motivoDeErrorNovedad, MSG_NOVEDAD } from "./registrar";
 
 function refrescar() {
   revalidatePath("/guardia/novedades");
   revalidatePath("/panel/novedades");
-}
-
-// Todas las reglas (turno, tipo activo, requiere_foto, objetivo) las impone la RPC.
-export async function registrarNovedad(
-  datos: DatosNovedadEnvio & { adjuntosDeclarados: number },
-): Promise<ResultadoRegistro> {
-  const supabase = await crearClienteServidor();
-  const { data, error } = await supabase.rpc("registrar_novedad", {
-    p_id: datos.id,
-    p_objetivo_id: datos.objetivoId,
-    p_tipo_novedad_id: datos.tipoId,
-    p_texto: datos.texto,
-    p_adjuntos_declarados: datos.adjuntosDeclarados,
-    p_dispositivo_en: datos.dispositivoEn,
-    p_lat: datos.posicion?.lat ?? null,
-    p_lng: datos.posicion?.lng ?? null,
-    p_precision_m: datos.posicion?.precisionM ?? null,
-  });
-  if (error || !data) {
-    return { ok: false, motivo: motivoDeErrorNovedad(error?.message ?? "") };
-  }
-  refrescar();
-  return {
-    ok: true,
-    novedadId: data.id as string,
-    empresaId: data.empresa_id as string,
-  };
 }
 
 export type EstadoCorreccion = {

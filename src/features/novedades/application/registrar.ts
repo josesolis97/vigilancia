@@ -5,22 +5,6 @@ import {
   type UbicacionConGate,
 } from "@/features/fichaje/application/ubicacion-port";
 
-import type {
-  SubidorAdjuntos,
-  ResultadoSubida,
-} from "../infrastructure/subidor-adjuntos";
-
-export type DatosNovedadEnvio = {
-  /** UUID del cliente: clave de idempotencia (R6.4). */
-  id: string;
-  objetivoId: string;
-  tipoId: string;
-  texto: string;
-  dispositivoEn: string;
-  /** Lectura puntual opcional (null = sin ubicacion). */
-  posicion: Posicion | null;
-};
-
 export type MotivoNovedad =
   | "sin_turno_abierto"
   | "objetivo_distinto"
@@ -32,14 +16,6 @@ export type MotivoNovedad =
   | "ya_corregida"
   | "no_autorizado"
   | "error";
-
-export type ResultadoRegistro =
-  | { ok: true; novedadId: string; empresaId: string }
-  | { ok: false; motivo: MotivoNovedad };
-
-export type RegistrarNovedad = (
-  datos: DatosNovedadEnvio & { adjuntosDeclarados: number },
-) => Promise<ResultadoRegistro>;
 
 const MOTIVOS_DIRECTOS: MotivoNovedad[] = [
   "sin_turno_abierto",
@@ -91,74 +67,4 @@ export async function leerPosicionParaNovedad(
     if (e instanceof SinTurnoError || e instanceof UbicacionError) return null;
     return null;
   }
-}
-
-export type FotoPendiente = {
-  adjuntoId: string;
-  foto: Blob;
-  motivo: Extract<ResultadoSubida, { ok: false }>["motivo"];
-};
-
-export type ResultadoEnvio =
-  | {
-      ok: true;
-      novedadId: string;
-      empresaId: string;
-      pendientes: FotoPendiente[];
-    }
-  | { ok: false; motivo: MotivoNovedad };
-
-async function subirTodas(
-  subidor: SubidorAdjuntos,
-  empresaId: string,
-  novedadId: string,
-  fotos: { adjuntoId: string; foto: Blob }[],
-): Promise<FotoPendiente[]> {
-  const pendientes: FotoPendiente[] = [];
-  // En serie y en orden: en una conexion mala, mejor terminar una foto que repartir el ancho.
-  for (const f of fotos) {
-    const r = await subidor.subir({ empresaId, novedadId, ...f });
-    if (!r.ok) pendientes.push({ ...f, motivo: r.motivo });
-  }
-  return pendientes;
-}
-
-/**
- * Registra la novedad (declarando cuantas fotos van) y despues sube cada foto. Si una foto
- * falla, la novedad queda registrada y la foto pendiente se puede reintentar con su UUID.
- */
-export async function enviarNovedad(p: {
-  datos: DatosNovedadEnvio;
-  fotos: Blob[];
-  registrar: RegistrarNovedad;
-  subidor: SubidorAdjuntos;
-  nuevoId?: () => string;
-}): Promise<ResultadoEnvio> {
-  const nuevoId = p.nuevoId ?? (() => crypto.randomUUID());
-  const registro = await p.registrar({
-    ...p.datos,
-    adjuntosDeclarados: p.fotos.length,
-  });
-  if (!registro.ok) return registro;
-  const pendientes = await subirTodas(
-    p.subidor,
-    registro.empresaId,
-    registro.novedadId,
-    p.fotos.map((foto) => ({ adjuntoId: nuevoId(), foto })),
-  );
-  return {
-    ok: true,
-    novedadId: registro.novedadId,
-    empresaId: registro.empresaId,
-    pendientes,
-  };
-}
-
-export function reintentarFotos(p: {
-  empresaId: string;
-  novedadId: string;
-  pendientes: FotoPendiente[];
-  subidor: SubidorAdjuntos;
-}): Promise<FotoPendiente[]> {
-  return subirTodas(p.subidor, p.empresaId, p.novedadId, p.pendientes);
 }

@@ -83,7 +83,13 @@ const escaneo = {
   dispositivoEn: "2026-01-10T12:00:00.000Z",
 };
 const PUNTOS = [
-  { id: "p1", nombre: "Porton", qrToken: "tok-1", objetivoId: "o1", radioM: 30 },
+  {
+    id: "p1",
+    nombre: "Porton",
+    qrToken: "tok-1",
+    objetivoId: "o1",
+    radioM: 30,
+  },
 ];
 
 describe("crearEnviarEscaneo", () => {
@@ -141,9 +147,10 @@ describe("crearEnviarEscaneo", () => {
   });
   it("rechazado -> motivos conocidos o error", async () => {
     const e = (motivo: string) =>
-      crearEnviarEscaneo(colaFalsa({ tipo: "rechazado", motivo }), PUNTOS)(
-        escaneo,
-      );
+      crearEnviarEscaneo(
+        colaFalsa({ tipo: "rechazado", motivo }),
+        PUNTOS,
+      )(escaneo);
     expect(await e("no_autorizado")).toEqual({
       ok: false,
       motivo: "no_autorizado",

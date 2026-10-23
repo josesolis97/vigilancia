@@ -3,6 +3,7 @@
 import {
   Camera,
   CircleCheck,
+  Clock,
   Loader2,
   Send,
   TriangleAlert,
@@ -18,20 +19,17 @@ import {
 } from "react";
 
 import type { UbicacionConGate } from "@/features/fichaje/application/ubicacion-port";
+import type {
+  DatosNovedadForm,
+  ResultadoNovedadCola,
+} from "@/features/offline-sync/application/adaptadores";
 import { cn } from "@/shared/lib/utils";
 import { Button, buttonVariants } from "@/shared/ui/button";
 import { Label } from "@/shared/ui/label";
 import { SelectNativo } from "@/shared/ui/select-nativo";
 import { Textarea } from "@/shared/ui/textarea";
 
-import {
-  enviarNovedad,
-  leerPosicionParaNovedad,
-  MSG_NOVEDAD,
-  reintentarFotos,
-  type FotoPendiente,
-  type RegistrarNovedad,
-} from "../application/registrar";
+import { leerPosicionParaNovedad, MSG_NOVEDAD } from "../application/registrar";
 import { MAX_FOTOS } from "../domain/foto";
 import { ETIQUETA_GRAVEDAD, tiposSeleccionables } from "../domain/tipo-novedad";
 import { TEXTO_MAX, validarNovedad } from "../domain/validar-novedad";
@@ -39,23 +37,18 @@ import {
   comprimirImagen,
   ImagenInvalidaError,
 } from "../infrastructure/comprimir-imagen";
-import type { SubidorAdjuntos } from "../infrastructure/subidor-adjuntos";
 import type { TipoElegible } from "../application/consultas";
 
 type Foto = { clave: string; blob: Blob; url: string };
 
-type Resultado = {
-  novedadId: string;
-  empresaId: string;
-  pendientes: FotoPendiente[];
-};
+type Resultado = Extract<ResultadoNovedadCola, { ok: true }>;
 
 type Props = {
   objetivoId: string;
   objetivoNombre: string;
   tipos: TipoElegible[];
-  registrar: RegistrarNovedad;
-  subidor: SubidorAdjuntos;
+  /** Encola la novedad (y sus fotos) en el dispositivo y la envia si hay conexion. */
+  enviar: (datos: DatosNovedadForm) => Promise<ResultadoNovedadCola>;
   /** Gate de ubicacion: solo lectura puntual y solo en turno (R3.5). */
   ubicacion: Pick<UbicacionConGate, "enTurno">;
   /** Inyectable para tests; por defecto, canvas del navegador. */
@@ -66,8 +59,7 @@ export function FormularioNovedad({
   objetivoId,
   objetivoNombre,
   tipos,
-  registrar,
-  subidor,
+  enviar: enviarACola,
   ubicacion,
   comprimir = comprimirImagen,
 }: Props) {
@@ -80,7 +72,6 @@ export function FormularioNovedad({
   const [enviando, setEnviando] = useState(false);
   const [errorEnvio, setErrorEnvio] = useState<string | null>(null);
   const [resultado, setResultado] = useState<Resultado | null>(null);
-  const [reintentando, setReintentando] = useState(false);
   // Mismo UUID hasta que se registre: un reintento tras un corte no duplica (R6.4).
   const idEnvio = useRef(crypto.randomUUID());
   const fotosRef = useRef(fotos);
@@ -156,39 +147,17 @@ export function FormularioNovedad({
     setErrorEnvio(null);
     setEnviando(true);
     const posicion = await leerPosicionParaNovedad(ubicacion);
-    const r = await enviarNovedad({
-      datos: {
-        id: idEnvio.current,
-        objetivoId,
-        tipoId: v.valor.tipoId,
-        texto: v.valor.texto,
-        dispositivoEn: new Date().toISOString(),
-        posicion,
-      },
+    const r = await enviarACola({
+      id: idEnvio.current,
+      objetivoId,
+      tipoId: v.valor.tipoId,
+      texto: v.valor.texto,
+      posicion,
       fotos: fotos.map((f) => f.blob),
-      registrar,
-      subidor,
     });
     setEnviando(false);
     if (!r.ok) return setErrorEnvio(MSG_NOVEDAD[r.motivo]);
-    setResultado({
-      novedadId: r.novedadId,
-      empresaId: r.empresaId,
-      pendientes: r.pendientes,
-    });
-  }
-
-  async function reintentar() {
-    if (!resultado) return;
-    setReintentando(true);
-    const quedan = await reintentarFotos({
-      empresaId: resultado.empresaId,
-      novedadId: resultado.novedadId,
-      pendientes: resultado.pendientes,
-      subidor,
-    });
-    setResultado({ ...resultado, pendientes: quedan });
-    setReintentando(false);
+    setResultado(r);
   }
 
   function otra() {
@@ -204,44 +173,57 @@ export function FormularioNovedad({
   }
 
   if (resultado) {
-    const faltan = resultado.pendientes.length;
+    const guardada = resultado.estado === "guardada";
+    const faltan = resultado.fotosPendientes;
+    const Icono = guardada ? Clock : CircleCheck;
     return (
       <section aria-label="Resultado" className="space-y-4">
-        <div className="border-exito/50 bg-exito-suave flex items-start gap-3 rounded-2xl border-2 p-5">
-          <CircleCheck
-            className="text-exito size-10 shrink-0"
+        <div
+          className={
+            guardada
+              ? "border-info/50 bg-info-suave flex items-start gap-3 rounded-2xl border-2 p-5"
+              : "border-exito/50 bg-exito-suave flex items-start gap-3 rounded-2xl border-2 p-5"
+          }
+        >
+          <Icono
+            className={
+              guardada
+                ? "text-info size-10 shrink-0"
+                : "text-exito size-10 shrink-0"
+            }
             aria-hidden="true"
           />
           <div className="space-y-1">
-            <h2 className="text-exito text-2xl leading-tight font-bold">
-              Novedad registrada
+            <h2
+              className={
+                guardada
+                  ? "text-info text-2xl leading-tight font-bold"
+                  : "text-exito text-2xl leading-tight font-bold"
+              }
+            >
+              {guardada ? "Novedad guardada" : "Novedad registrada"}
             </h2>
             <p className="text-base">{objetivoNombre}</p>
+            {guardada && (
+              <p className="text-base">
+                Quedó en el dispositivo y se enviará cuando haya conexión.
+              </p>
+            )}
           </div>
         </div>
         {faltan > 0 && (
-          <div
-            role="alert"
-            className="border-advertencia/50 bg-advertencia-suave space-y-3 rounded-xl border-2 p-4"
+          <p
+            role="status"
+            className="border-advertencia/50 bg-advertencia-suave flex items-start gap-3 rounded-xl border-2 p-4 text-base font-medium"
           >
-            <p className="flex items-start gap-3 text-base font-medium">
-              <TriangleAlert
-                className="text-advertencia size-6 shrink-0"
-                aria-hidden="true"
-              />
-              {`La novedad quedó guardada, pero falta subir ${faltan} ${faltan === 1 ? "foto" : "fotos"}. Revisá la conexión y reintentá.`}
-            </p>
-            <Button
-              type="button"
-              size="touch"
-              className="w-full"
-              disabled={reintentando}
-              onClick={reintentar}
-            >
-              {reintentando && <Loader2 className="animate-spin" />}
-              Reintentar subir fotos
-            </Button>
-          </div>
+            <TriangleAlert
+              className="text-advertencia size-6 shrink-0"
+              aria-hidden="true"
+            />
+            {guardada
+              ? `Se enviará con ${faltan} ${faltan === 1 ? "foto" : "fotos"}.`
+              : `Falta subir ${faltan} ${faltan === 1 ? "foto" : "fotos"}: se reintenta sola. Podés ver el estado arriba.`}
+          </p>
         )}
         <div className="grid gap-2">
           <Button type="button" size="touch" variant="outline" onClick={otra}>
