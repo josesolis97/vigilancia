@@ -84,6 +84,8 @@ export type DatosNovedadCola = ConId & {
 
 export type ColaCliente = {
   estado(): EstadoCola;
+  /** Lee la cola de IndexedDB al estado (antes de derivar turno local, etc.). */
+  cargar(): Promise<void>;
   suscribir(fn: (e: EstadoCola) => void): () => void;
   encolarFichaje(d: DatosFichajeCola): Promise<ItemCola>;
   encolarEscaneo(d: DatosEscaneoCola): Promise<ItemCola>;
@@ -243,6 +245,7 @@ export function crearColaCliente(p: {
 
   return {
     estado: () => estado,
+    cargar: () => refrescar(false),
     suscribir(fn) {
       escuchas.add(fn);
       return () => void escuchas.delete(fn);

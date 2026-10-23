@@ -211,6 +211,21 @@ describe("encolar", () => {
   });
 });
 
+describe("cargar", () => {
+  it("trae al estado lo que ya estaba en IndexedDB (app reabierta con cola pendiente)", async () => {
+    const { cola, almacen } = await armar({ enLinea: false });
+    await almacen.encolar({
+      tipo: "fichaje",
+      dispositivoEn: "2026-01-01T00:00:00.000Z",
+      payload: fich,
+    });
+    expect(cola.estado().items).toHaveLength(0);
+    await cola.cargar();
+    expect(cola.estado().items).toHaveLength(1);
+    expect(cola.estado().resumen.pendientes).toBe(1);
+  });
+});
+
 describe("sincronizar", () => {
   it("envia la cola, la vacia tras el ack y notifica", async () => {
     const enviados: string[] = [];

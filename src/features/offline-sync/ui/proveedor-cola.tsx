@@ -117,6 +117,9 @@ export function ProveedorCola({ children, sesion = null, transporte }: Props) {
           router.refresh();
         }
       };
+      // La cola ya leida: los derivados (turno local, puntos en cola) dependen de ella.
+      await cola.cargar();
+      if (!vivo) return;
       desuscribir = cola.suscribir(publicar);
       parar = cola.iniciar();
       publicar(cola.estado());
