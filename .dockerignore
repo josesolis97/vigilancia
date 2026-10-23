@@ -24,3 +24,11 @@ public/sw.js
 npm-debug.log*
 Dockerfile
 .dockerignore
+# Tests y configs de test: no van a la imagen (importan tests/, que ya esta excluido,
+# y harian fallar el type check de `next build`).
+**/*.test.ts
+**/*.test.tsx
+playwright.config.ts
+vitest.config.mts
+vitest.integration.config.mts
+vitest.setup.ts
