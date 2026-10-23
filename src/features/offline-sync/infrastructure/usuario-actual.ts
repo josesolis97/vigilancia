@@ -37,11 +37,28 @@ function leerCookies(cookies: string) {
   return mapa;
 }
 
-function valorDeSesion(cookies: Map<string, string>): string | null {
+/**
+ * Nombre de la cookie de sesion que supabase-js deriva de la URL del proyecto
+ * (`sb-<primer label del host>-auth-token`). En localhost conviven cookies de varios
+ * proyectos: con este nombre se lee solo la de este.
+ */
+export function nombreCookieSesion(supabaseUrl: string): string | null {
+  try {
+    return `sb-${new URL(supabaseUrl).hostname.split(".")[0]}-auth-token`;
+  } catch {
+    return null;
+  }
+}
+
+function valorDeSesion(
+  cookies: Map<string, string>,
+  nombreBase: string | null,
+): string | null {
   const trozos: { base: string; n: number; valor: string }[] = [];
   for (const [nombre, valor] of cookies) {
     const m = NOMBRE_SESION.exec(nombre);
     if (!m) continue;
+    if (nombreBase && m[1] !== nombreBase) continue;
     trozos.push({
       base: m[1],
       n: m[2] === undefined ? -1 : Number(m[2]),
@@ -71,9 +88,15 @@ function subDelJwt(token: unknown): string | null {
   }
 }
 
-/** `sub` del usuario con sesion en estas cookies (`document.cookie`), o null. */
-export function usuarioDeCookies(cookies: string): string | null {
-  const bruto = valorDeSesion(leerCookies(cookies));
+/**
+ * `sub` del usuario con sesion en estas cookies (`document.cookie`), o null. Con
+ * `nombreBase` (ver nombreCookieSesion) solo mira la cookie de ese proyecto.
+ */
+export function usuarioDeCookies(
+  cookies: string,
+  nombreBase: string | null = null,
+): string | null {
+  const bruto = valorDeSesion(leerCookies(cookies), nombreBase);
   if (!bruto) return null;
   try {
     const json = bruto.startsWith(PREFIJO_BASE64)

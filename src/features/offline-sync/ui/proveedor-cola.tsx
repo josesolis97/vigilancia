@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { generarRondasDelObjetivo } from "@/features/fichaje/application/acciones";
 import { etiquetaMotivo } from "@/features/rondas/domain/motivos";
 import type { MotivoInvalido } from "@/features/rondas/domain/validar-escaneo";
+import { SUPABASE_URL } from "@/shared/supabase/entorno";
 import { crearClienteNavegador } from "@/shared/supabase/navegador";
 
 import {
@@ -26,7 +27,10 @@ import {
   registrarServiceWorker,
   solicitarPersistencia,
 } from "../infrastructure/pwa";
-import { usuarioDeCookies } from "../infrastructure/usuario-actual";
+import {
+  nombreCookieSesion,
+  usuarioDeCookies,
+} from "../infrastructure/usuario-actual";
 import {
   crearTransporteSupabase,
   type ClienteTransporte,
@@ -97,7 +101,11 @@ export function ProveedorCola({
           ),
         candado: crearCandadoWebLocks("vigilancia-cola"),
         // Lo que se envia lo firma la sesion del navegador: tiene que ser la del dueno.
-        sesionVigente: () => usuarioDeCookies(document.cookie) === usuarioId,
+        sesionVigente: () =>
+          usuarioDeCookies(
+            document.cookie,
+            nombreCookieSesion(SUPABASE_URL),
+          ) === usuarioId,
         alConfirmar: (item, resultado) => {
           huboAck.current = true;
           if (item.tipo === "fichaje" && item.payload.tipo === "ingreso") {

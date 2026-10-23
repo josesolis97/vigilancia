@@ -1,5 +1,10 @@
+import { SUPABASE_URL } from "@/shared/supabase/entorno";
+
 import { abrirAlmacen } from "../infrastructure/almacen-idb";
-import { usuarioDeCookies } from "../infrastructure/usuario-actual";
+import {
+  nombreCookieSesion,
+  usuarioDeCookies,
+} from "../infrastructure/usuario-actual";
 import {
   leerInicio,
   leerSesion,
@@ -22,7 +27,7 @@ export async function cargarDatosOffline(
   cookies: string,
   opciones: { nombre?: string } = {},
 ): Promise<DatosOffline> {
-  const usuarioId = usuarioDeCookies(cookies);
+  const usuarioId = usuarioDeCookies(cookies, nombreCookieSesion(SUPABASE_URL));
   if (!usuarioId) return { usuarioId: null, inicio: null, sesion: null };
   const almacen = await abrirAlmacen({ nombre: opciones.nombre, usuarioId });
   try {

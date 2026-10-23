@@ -1,6 +1,21 @@
 import { describe, expect, it } from "vitest";
 
-import { usuarioDeCookies } from "./usuario-actual";
+import { nombreCookieSesion, usuarioDeCookies } from "./usuario-actual";
+
+describe("nombreCookieSesion: nombre de la cookie que usa supabase-js", () => {
+  it("sb-<primer label del host>-auth-token", () => {
+    expect(nombreCookieSesion("http://127.0.0.1:54321")).toBe(
+      "sb-127-auth-token",
+    );
+    expect(nombreCookieSesion("https://abcdef.supabase.co")).toBe(
+      "sb-abcdef-auth-token",
+    );
+  });
+  it("una URL invalida o vacia no da nombre (sin filtro)", () => {
+    expect(nombreCookieSesion("")).toBeNull();
+    expect(nombreCookieSesion("no es url")).toBeNull();
+  });
+});
 
 const USUARIO = "0a1b2c3d-1111-4222-8333-444455556666";
 
@@ -54,6 +69,53 @@ describe("usuarioDeCookies: usuario de la sesion de Supabase (sin red)", () => {
       .reverse()
       .join("; ");
     expect(usuarioDeCookies(c)).toBe(USUARIO);
+  });
+
+  it("con varios proyectos en el mismo host (localhost) usa solo la cookie del proyecto indicado", () => {
+    const OTRO = "99999999-9999-4999-8999-999999999999";
+    const c = `sb-otro-auth-token=${cookieBase64(OTRO)}; sb-127-auth-token=${cookieBase64(USUARIO)}`;
+    expect(usuarioDeCookies(c, "sb-127-auth-token")).toBe(USUARIO);
+    expect(usuarioDeCookies(c, "sb-otro-auth-token")).toBe(OTRO);
+    expect(usuarioDeCookies(c, "sb-ninguno-auth-token")).toBeNull();
+  });
+
+  it("los trozos de otro proyecto no se mezclan con los del proyecto indicado", () => {
+    const valor = cookieBase64(USUARIO);
+    const mitad = Math.floor(valor.length / 2);
+    const c = [
+      `sb-otro-auth-token.0=basura`,
+      `sb-127-auth-token.0=${valor.slice(0, mitad)}`,
+      `sb-127-auth-token.1=${valor.slice(mitad)}`,
+    ].join("; ");
+    expect(usuarioDeCookies(c, "sb-127-auth-token")).toBe(USUARIO);
+  });
+
+  it("sin indicar proyecto, dos cookies de proyectos distintos no se mezclan (gana la primera)", () => {
+    const OTRO = "99999999-9999-4999-8999-999999999999";
+    const c = `sb-otro-auth-token=${cookieBase64(OTRO)}; sb-127-auth-token=${cookieBase64(USUARIO)}`;
+    expect(usuarioDeCookies(c)).toBe(OTRO);
+  });
+
+  it("el sub del access_token manda sobre user.id", () => {
+    const OTRO = "99999999-9999-4999-8999-999999999999";
+    const s = JSON.stringify({
+      access_token: jwt(USUARIO),
+      user: { id: OTRO },
+    });
+    expect(usuarioDeCookies(`sb-1-auth-token=${encodeURIComponent(s)}`)).toBe(
+      USUARIO,
+    );
+  });
+
+  it("decodifica base64url real (caracteres - y _ en el payload del token)", () => {
+    const payload = JSON.stringify({ sub: USUARIO, nombre: "ÿÿÿ??>>~~" });
+    const parte = b64url(payload);
+    expect(/[-_]/.test(parte)).toBe(true);
+    const token = `${b64url("{}")}.${parte}.f`;
+    const s = JSON.stringify({ access_token: token });
+    expect(usuarioDeCookies(`sb-1-auth-token=base64-${b64url(s)}`)).toBe(
+      USUARIO,
+    );
   });
 
   it("sin cookie de sesion devuelve null", () => {
