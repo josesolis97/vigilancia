@@ -5,10 +5,11 @@ import {
   decidirAcceso,
   esRolUsuario,
   RUTA_CAMBIAR_CLAVE,
+  rutaInicial,
 } from "@/features/auth/domain/acceso";
 import { SUPABASE_ANON_KEY, SUPABASE_URL } from "@/shared/supabase/entorno";
 
-// Next 16: `proxy` reemplaza a `middleware`. Protege /guardia y /panel por rol (R1.1, R1.5) y fuerza /cambiar-clave si hay clave temporal.
+// Next 16: `proxy` reemplaza a `middleware`. Protege /guardia y /panel por rol (R1.1, R1.5), fuerza /cambiar-clave si hay clave temporal y redirige `/`.
 export async function proxy(request: NextRequest) {
   let respuesta = NextResponse.next({ request });
 
@@ -31,6 +32,19 @@ export async function proxy(request: NextRequest) {
   const rol = esRolUsuario(rolClaim) ? rolClaim : null;
   const debeCambiarClave = data?.claims?.debe_cambiar_clave === true;
 
+  // La raiz no tiene contenido: va a la pantalla inicial del rol o al login.
+  // Se copian las cookies por si getClaims acaba de refrescar la sesion.
+  if (request.nextUrl.pathname === "/") {
+    const url = request.nextUrl.clone();
+    url.pathname = rol ? rutaInicial(rol, debeCambiarClave) : "/login";
+    url.search = "";
+    const redireccion = NextResponse.redirect(url);
+    respuesta.cookies
+      .getAll()
+      .forEach((cookie) => redireccion.cookies.set(cookie));
+    return redireccion;
+  }
+
   switch (decidirAcceso(request.nextUrl.pathname, rol, debeCambiarClave)) {
     case "cambiar-clave": {
       const url = request.nextUrl.clone();
@@ -52,5 +66,5 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/guardia/:path*", "/panel/:path*", "/cambiar-clave"],
+  matcher: ["/", "/guardia/:path*", "/panel/:path*", "/cambiar-clave"],
 };
