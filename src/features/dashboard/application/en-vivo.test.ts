@@ -160,6 +160,54 @@ describe("iniciarEnVivo: Realtime", () => {
     expect(refrescar).toHaveBeenCalledTimes(1);
   });
 
+  it("reconfirmar la conexion no vuelve a consultar", async () => {
+    const refrescar = vi.fn(async () => {});
+    const s = suscripcionFalsa();
+    iniciarEnVivo({ refrescar, suscribir: s.suscribir });
+    s.conexion(true);
+    await vi.advanceTimersByTimeAsync(AGRUPAR_EVENTOS_MS);
+    s.conexion(true);
+    await vi.advanceTimersByTimeAsync(AGRUPAR_EVENTOS_MS * 2);
+    expect(refrescar).toHaveBeenCalledTimes(1);
+  });
+
+  it("detener no deja timers vivos (ni el sondeo, ni una consulta agrupada pendiente, ni eventos tardios)", () => {
+    const s = suscripcionFalsa();
+    const detener = iniciarEnVivo({
+      refrescar: async () => {},
+      suscribir: s.suscribir,
+    });
+    expect(vi.getTimerCount()).toBe(1); // el sondeo
+    s.evento();
+    expect(vi.getTimerCount()).toBe(2); // + consulta agrupada
+    detener();
+    expect(vi.getTimerCount()).toBe(0);
+    s.evento(); // evento tardio del socket
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("un evento tardio tras detener no agenda nada", () => {
+    const s = suscripcionFalsa();
+    const detener = iniciarEnVivo({
+      refrescar: async () => {},
+      suscribir: s.suscribir,
+    });
+    detener();
+    s.evento();
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("detener quita el listener de visibilidad", () => {
+    const quitar = vi.spyOn(document, "removeEventListener");
+    const detener = iniciarEnVivo({ refrescar: async () => {} });
+    detener();
+    expect(quitar).toHaveBeenCalledWith(
+      "visibilitychange",
+      expect.any(Function),
+    );
+    quitar.mockRestore();
+  });
+
   it("sin suscripcion el estado queda en sondeo", () => {
     const estados: EstadoEnVivo[] = [];
     iniciarEnVivo({
@@ -335,6 +383,45 @@ describe("suscribirCambiosPanel: adaptador de Supabase Realtime", () => {
     cerrarTemprano();
     await vi.advanceTimersByTimeAsync(0);
     expect(g.canal.subscribe).not.toHaveBeenCalled();
+    expect(g.mocks.realtime.setAuth).not.toHaveBeenCalled();
+  });
+
+  it("si se cierra mientras autentica el socket, no suscribe", async () => {
+    const f = clienteFalso();
+    let terminarAuth: () => void = () => {};
+    f.mocks.realtime.setAuth.mockImplementationOnce(
+      () =>
+        new Promise<void>((r) => {
+          terminarAuth = r;
+        }),
+    );
+    const cerrar = suscribirCambiosPanel(f.cliente)(
+      () => {},
+      () => {},
+    );
+    await vi.advanceTimersByTimeAsync(0);
+    cerrar();
+    terminarAuth();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(f.canal.subscribe).not.toHaveBeenCalled();
+    expect(f.mocks.channel).not.toHaveBeenCalled();
+  });
+
+  it("cada suscripcion usa un canal de nombre propio", async () => {
+    const f = clienteFalso();
+    suscribirCambiosPanel(f.cliente)(
+      () => {},
+      () => {},
+    );
+    suscribirCambiosPanel(f.cliente)(
+      () => {},
+      () => {},
+    );
+    await vi.advanceTimersByTimeAsync(0);
+    const nombres = f.mocks.channel.mock.calls.map((c) => String(c[0]));
+    expect(nombres).toHaveLength(2);
+    expect(new Set(nombres).size).toBe(2);
+    expect(nombres.every((n) => n.startsWith("panel-"))).toBe(true);
   });
 
   it("un fallo al autenticar se informa como no conectado (no revienta)", async () => {
