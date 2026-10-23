@@ -63,6 +63,17 @@ describe("FormularioReporte", () => {
     expect((blob as Blob).type).toBe("application/pdf");
   });
 
+  it("sin tocar nada pide el primer objetivo", async () => {
+    const { descargar } = montar();
+    await userEvent.click(
+      screen.getByRole("button", { name: /descargar pdf/i }),
+    );
+    await waitFor(() => expect(descargar).toHaveBeenCalled());
+    expect(descargar).toHaveBeenCalledWith(
+      `/api/reportes/${OBJETIVOS[0].id}?desde=2026-10-17&hasta=2026-10-23`,
+    );
+  });
+
   it("rango de mas de 31 dias: error visible y no consulta al servidor", async () => {
     const { descargar } = montar();
     const u = userEvent.setup();
@@ -90,7 +101,9 @@ describe("FormularioReporte", () => {
     const u = userEvent.setup();
     await u.clear(screen.getByLabelText("Desde"));
     await u.click(screen.getByRole("button", { name: /descargar pdf/i }));
-    expect(await screen.findByRole("alert")).toBeVisible();
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Completá las fechas",
+    );
     expect(descargar).not.toHaveBeenCalled();
   });
 
