@@ -42,6 +42,12 @@ export type PayloadAdjunto = {
 type Base = {
   /** UUID v4 del cliente: clave de idempotencia en el servidor (R6.4). */
   id: string;
+  /**
+   * Usuario (`sub` de la sesion) que encolo la operacion. El almacen lo estampa y solo
+   * muestra/envia los items de la sesion actual: en un dispositivo compartido nadie ve ni
+   * envia lo de otro.
+   */
+  duenoId: string;
   /** Hora del reloj del dispositivo al capturar la operacion. */
   dispositivoEn: string;
   /** Orden de captura, monotono creciente: define el FIFO (R6.3). */

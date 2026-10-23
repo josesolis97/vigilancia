@@ -12,6 +12,7 @@ import {
   type InicioOffline,
 } from "../application/cache-offline";
 import { abrirAlmacen } from "../infrastructure/almacen-idb";
+import { useCola } from "./contexto-cola";
 import { FichajeConCola } from "./pantallas-con-cola";
 
 /**
@@ -28,12 +29,14 @@ export function InicioGuardia({
 }) {
   // Instante fijo por montaje: define que ronda esta "abierta ahora".
   const [ahora] = useState(() => new Date().toISOString());
+  // El cache es del usuario de la sesion: sin usuario conocido no se guarda nada.
+  const usuarioId = useCola().sesion?.userId;
 
   useEffect(() => {
-    if (!guardarCache) return;
+    if (!guardarCache || !usuarioId) return;
     let vivo = true;
     void (async () => {
-      const almacen = await abrirAlmacen();
+      const almacen = await abrirAlmacen({ usuarioId });
       try {
         if (vivo) await guardarInicio(almacen, datos);
       } finally {
@@ -43,7 +46,7 @@ export function InicioGuardia({
     return () => {
       vivo = false;
     };
-  }, [datos, guardarCache]);
+  }, [datos, guardarCache, usuarioId]);
 
   return (
     <FichajeConCola

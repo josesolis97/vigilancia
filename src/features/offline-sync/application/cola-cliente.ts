@@ -110,6 +110,8 @@ export function crearColaCliente(p: {
   candado: Candado;
   entorno?: EntornoCola;
   ahora?: () => number;
+  /** true si la sesion del navegador es la del dueno del almacen (ver procesarCola). */
+  sesionVigente?: () => boolean;
   alConfirmar?: (item: ItemCola, resultado: unknown) => void;
   alFallar?: (item: ItemCola, clase: ClaseFalla, motivo: string) => void;
 }): ColaCliente {
@@ -173,6 +175,7 @@ export function crearColaCliente(p: {
         transporte: p.transporte,
         candado: p.candado,
         ahora,
+        sesionVigente: p.sesionVigente,
         alConfirmar: (item, resultado) => {
           if (esperando.has(item.id)) {
             desenlaces.set(item.id, { tipo: "confirmado", resultado });

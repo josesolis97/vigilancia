@@ -82,6 +82,11 @@ export async function procesarCola(p: {
   transporte: Transporte;
   candado: Candado;
   ahora?: () => number;
+  /**
+   * true si la sesion con la que se enviaria es la del dueno de `almacen`. Se consulta antes
+   * de cada envio; sin esta funcion se asume vigente.
+   */
+  sesionVigente?: () => boolean;
   alConfirmar?: (item: ItemCola, resultado: unknown) => void;
   alFallar?: (item: ItemCola, clase: ClaseFalla, motivo: string) => void;
 }): Promise<ResultadoPasada> {
@@ -107,6 +112,9 @@ export async function procesarCola(p: {
         res.esperaHasta = accion.hasta;
         return res;
       }
+      // La sesion del navegador (la que firma el envio) tiene que seguir siendo la del dueno
+      // de la cola: si otro usuario inicio sesion, no se manda nada con su identidad.
+      if (p.sesionVigente && !p.sesionVigente()) return res;
       const item = accion.item;
       const rechazada = dependenciaRechazada(item, items);
       if (rechazada) {

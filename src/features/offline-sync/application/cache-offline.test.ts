@@ -17,7 +17,7 @@ import {
 let n = 0;
 const abiertos: Almacen[] = [];
 async function almacen() {
-  const a = await abrirAlmacen({ nombre: `cache-${++n}` });
+  const a = await abrirAlmacen({ nombre: `cache-${++n}`, usuarioId: "u1" });
   abiertos.push(a);
   return a;
 }

@@ -10,9 +10,10 @@ const UUID_V4 =
 
 let contador = 0;
 const nuevoNombre = () => `vigilancia-test-${++contador}`;
+const USUARIO = "uuuuuuuu-uuuu-4uuu-8uuu-uuuuuuuuuuuu";
 const abiertos: Almacen[] = [];
 async function abrir(nombre: string) {
-  const a = await abrirAlmacen({ nombre });
+  const a = await abrirAlmacen({ nombre, usuarioId: USUARIO });
   abiertos.push(a);
   return a;
 }
@@ -101,7 +102,7 @@ describe("almacen IndexedDB: encolar (R6.2)", () => {
 describe("almacen IndexedDB: persistencia (R6.7)", () => {
   it("la cola persiste tras cerrar y reabrir la base (cierre de la app)", async () => {
     const nombre = nuevoNombre();
-    const a1 = await abrirAlmacen({ nombre });
+    const a1 = await abrirAlmacen({ nombre, usuarioId: USUARIO });
     const i = await a1.encolar(escaneo("persistente"));
     a1.cerrar();
     const a2 = await abrir(nombre);
@@ -111,7 +112,7 @@ describe("almacen IndexedDB: persistencia (R6.7)", () => {
 
   it("creadoSeq sigue creciendo tras reabrir y tras vaciar la cola (nunca se reusa)", async () => {
     const nombre = nuevoNombre();
-    const a1 = await abrirAlmacen({ nombre });
+    const a1 = await abrirAlmacen({ nombre, usuarioId: USUARIO });
     const i1 = await a1.encolar(escaneo("a"));
     const i2 = await a1.encolar(escaneo("b"));
     await a1.eliminar(i1.id);
@@ -124,7 +125,7 @@ describe("almacen IndexedDB: persistencia (R6.7)", () => {
 
   it("actualizar persiste el nuevo estado", async () => {
     const nombre = nuevoNombre();
-    const a1 = await abrirAlmacen({ nombre });
+    const a1 = await abrirAlmacen({ nombre, usuarioId: USUARIO });
     const i = await a1.encolar(escaneo());
     await a1.actualizar({
       ...i,
@@ -211,7 +212,7 @@ describe("almacen IndexedDB: lote atomico con fotos (blobs)", () => {
 
   it("los blobs sobreviven al cierre de la app (fotos no se pierden)", async () => {
     const nombre = nuevoNombre();
-    const a1 = await abrirAlmacen({ nombre });
+    const a1 = await abrirAlmacen({ nombre, usuarioId: USUARIO });
     const [, adj] = await a1.encolarLote(
       [
         novedad,
@@ -312,7 +313,7 @@ describe("almacen IndexedDB: cache offline (objetivos, puntos, ejecuciones, tipo
 
   it("el cache persiste tras reabrir y no se mezcla con la cola", async () => {
     const nombre = nuevoNombre();
-    const a1 = await abrirAlmacen({ nombre });
+    const a1 = await abrirAlmacen({ nombre, usuarioId: USUARIO });
     await a1.escribirCache("tipos", ["a", "b"]);
     await a1.encolar(escaneo());
     a1.cerrar();

@@ -31,6 +31,7 @@ const escaneo = (
   estado: ItemCola["estado"] = "pendiente",
 ): ItemCola => ({
   id: `e-${qrToken}-${rondaEjecucionId}`,
+  duenoId: "user-1",
   tipo: "escaneo",
   dispositivoEn: "2026-01-10T11:05:00.000Z",
   creadoSeq: 1,

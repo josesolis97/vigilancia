@@ -19,7 +19,7 @@ import {
 let contador = 0;
 const abiertos: Almacen[] = [];
 async function nuevoAlmacen(nombre = `proc-${++contador}`) {
-  const a = await abrirAlmacen({ nombre });
+  const a = await abrirAlmacen({ nombre, usuarioId: "u1" });
   abiertos.push(a);
   return a;
 }
@@ -472,5 +472,112 @@ describe("procesarCola: notificaciones", () => {
       "permanente",
       "sin_turno",
     );
+  });
+});
+
+describe("procesarCola: dispositivo compartido (cola por usuario)", () => {
+  async function dosUsuarios() {
+    const nombre = `proc-${++contador}`;
+    const a = await abrirAlmacen({ nombre, usuarioId: "user-a" });
+    const b = await abrirAlmacen({ nombre, usuarioId: "user-b" });
+    abiertos.push(a, b);
+    return { a, b };
+  }
+
+  it("la pasada de B nunca envia los items de A", async () => {
+    const { a, b } = await dosUsuarios();
+    const deA = await a.encolar(op("de-a"));
+    await b.encolar(op("de-b"));
+    const enviados: string[] = [];
+    await procesarCola({
+      almacen: b,
+      candado: crearCandadoMemoria(),
+      transporte: async (i) => {
+        enviados.push(tokenDe(i));
+        return OK;
+      },
+    });
+    expect(enviados).toEqual(["de-b"]);
+    expect(await a.obtener(deA.id)).toMatchObject({ estado: "pendiente" });
+  });
+
+  it("un reintento pendiente de A no bloquea el FIFO de B", async () => {
+    const { a, b } = await dosUsuarios();
+    const deA = await a.encolar(op("de-a"));
+    await a.actualizar({ ...deA, proximoIntento: 9_999_999_999_999 });
+    await b.encolar(op("de-b"));
+    const enviados: string[] = [];
+    const r = await procesarCola({
+      almacen: b,
+      candado: crearCandadoMemoria(),
+      transporte: async (i) => {
+        enviados.push(tokenDe(i));
+        return OK;
+      },
+    });
+    expect(enviados).toEqual(["de-b"]);
+    expect(r.esperaHasta).toBeNull();
+  });
+
+  it("la recuperacion de items 'enviando' no toca los de otro usuario", async () => {
+    const { a, b } = await dosUsuarios();
+    const deA = await a.encolar(op("de-a"));
+    await a.actualizar({ ...deA, estado: "enviando" });
+    await procesarCola({
+      almacen: b,
+      candado: crearCandadoMemoria(),
+      transporte: async () => OK,
+    });
+    expect((await a.obtener(deA.id))?.estado).toBe("enviando");
+  });
+
+  it("si la sesion actual ya no es la del dueno, no se envia nada (ni se pierde nada)", async () => {
+    const a = await nuevoAlmacen();
+    const item = await a.encolar(op("x"));
+    const transporte = vi.fn(async () => OK);
+    const r = await procesarCola({
+      almacen: a,
+      candado: crearCandadoMemoria(),
+      sesionVigente: () => false,
+      transporte,
+    });
+    expect(transporte).not.toHaveBeenCalled();
+    expect(r).toMatchObject({ enviados: 0, errores: 0, esperaHasta: null });
+    expect(await a.obtener(item.id)).toMatchObject({
+      estado: "pendiente",
+      intentos: 0,
+    });
+  });
+
+  it("la sesion se vuelve a comprobar antes de CADA envio (cambia a mitad de la pasada)", async () => {
+    const a = await nuevoAlmacen();
+    for (const t of ["1", "2", "3"]) await a.encolar(op(t));
+    const enviados: string[] = [];
+    let vigente = true;
+    await procesarCola({
+      almacen: a,
+      candado: crearCandadoMemoria(),
+      sesionVigente: () => vigente,
+      transporte: async (i) => {
+        enviados.push(tokenDe(i));
+        vigente = false; // otro usuario inicia sesion en otra pestana
+        return OK;
+      },
+    });
+    expect(enviados).toEqual(["1"]);
+    expect((await a.listar()).map(tokenDe)).toEqual(["2", "3"]);
+  });
+
+  it("con sesion vigente envia normalmente", async () => {
+    const a = await nuevoAlmacen();
+    await a.encolar(op("x"));
+    const transporte = vi.fn(async () => OK);
+    await procesarCola({
+      almacen: a,
+      candado: crearCandadoMemoria(),
+      sesionVigente: () => true,
+      transporte,
+    });
+    expect(transporte).toHaveBeenCalledTimes(1);
   });
 });

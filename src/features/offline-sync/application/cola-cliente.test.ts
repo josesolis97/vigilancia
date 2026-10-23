@@ -3,6 +3,7 @@ import "fake-indexeddb/auto";
 
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { bloqueaGps, turnoLocal } from "../domain/cola";
 import { abrirAlmacen, type Almacen } from "../infrastructure/almacen-idb";
 import { crearColaCliente, type EntornoCola } from "./cola-cliente";
 import { crearCandadoMemoria, type Transporte } from "./procesador";
@@ -10,7 +11,7 @@ import { crearCandadoMemoria, type Transporte } from "./procesador";
 let contador = 0;
 const abiertos: Almacen[] = [];
 async function nuevoAlmacen() {
-  const a = await abrirAlmacen({ nombre: `cc-${++contador}` });
+  const a = await abrirAlmacen({ nombre: `cc-${++contador}`, usuarioId: "u1" });
   abiertos.push(a);
   return a;
 }
@@ -621,5 +622,152 @@ describe("disparadores de sincronizacion (R6.3, R6.7)", () => {
     const c = await armar({ enLinea: false });
     await c.cola.encolarEscaneo(esc);
     expect(c.mensajes.length).toBeGreaterThan(0);
+  });
+});
+
+describe("dispositivo compartido: la cola de cada usuario es solo suya", () => {
+  async function armarDos(transporteB?: Transporte, transporteA?: Transporte) {
+    const nombre = `cc-${++contador}`;
+    const almA = await abrirAlmacen({ nombre, usuarioId: "user-a" });
+    const almB = await abrirAlmacen({ nombre, usuarioId: "user-b" });
+    abiertos.push(almA, almB);
+    const crear = (almacen: Almacen, transporte: Transporte) =>
+      crearColaCliente({
+        almacen,
+        transporte,
+        candado: crearCandadoMemoria(),
+        entorno: entornoFalso(true).entorno,
+      });
+    return {
+      a: crear(almA, transporteA ?? (async () => OK)),
+      b: crear(almB, transporteB ?? (async () => OK)),
+    };
+  }
+
+  it("B no ve en su estado, resumen ni errores lo que A dejo pendiente", async () => {
+    const { a, b } = await armarDos(async () => ({
+      ok: false,
+      clase: "reintentable",
+      motivo: "red",
+    }));
+    await a.encolarNovedad(
+      {
+        objetivoId: "obj",
+        tipoId: "t",
+        texto: "texto privado de A",
+        posicion: null,
+        empresaId: "e",
+      },
+      [new Blob(["foto-de-a"], { type: "image/jpeg" })],
+    );
+    await b.cargar();
+    expect(b.estado().items).toEqual([]);
+    expect(b.estado().resumen).toMatchObject({
+      total: 0,
+      pendientes: 0,
+      errores: 0,
+    });
+    expect(JSON.stringify(b.estado())).not.toContain("texto privado de A");
+  });
+
+  it("sincronizar como B no envia nada de A", async () => {
+    const enviados: string[] = [];
+    const { a, b } = await armarDos(async (item) => {
+      enviados.push(item.duenoId);
+      return OK;
+    });
+    await a.encolarEscaneo({ ...esc, qrToken: "de-a" });
+    await b.encolarEscaneo({ ...esc, qrToken: "de-b" });
+    await b.sincronizar();
+    expect(enviados).toEqual(["user-b"]);
+    await a.cargar();
+    expect(a.estado().items.map((i) => i.tipo)).toEqual(["escaneo"]);
+  });
+
+  it("el turno local y el gate de GPS de B no dependen del egreso o ingreso de A", async () => {
+    const { a, b } = await armarDos();
+    await a.encolarFichaje({ ...fich, tipo: "egreso" });
+    await b.cargar();
+    expect(bloqueaGps(b.estado().items)).toBe(false);
+    expect(turnoLocal(null, b.estado().items)).toBeNull();
+    await b.encolarFichaje({ ...fich, tipo: "ingreso" });
+    expect(turnoLocal(null, b.estado().items)).toMatchObject({
+      objetivoId: "obj",
+    });
+    // y a la inversa: el ingreso de B no abre turno para A
+    await a.cargar();
+    expect(bloqueaGps(a.estado().items)).toBe(true);
+    expect(turnoLocal(null, a.estado().items)).toBeNull();
+  });
+
+  it("B no puede descartar ni reintentar un item en error de A", async () => {
+    const { a, b } = await armarDos(undefined, async () => ({
+      ok: false,
+      clase: "permanente",
+      motivo: "sin_turno",
+    }));
+    const item = await a.encolarEscaneo(esc);
+    await a.sincronizar();
+    expect(a.estado().items[0].estado).toBe("error");
+    await b.descartar(item.id);
+    await b.reintentar(item.id);
+    await a.cargar();
+    expect(a.estado().items[0]).toMatchObject({
+      id: item.id,
+      estado: "error",
+      errorMotivo: "sin_turno",
+    });
+  });
+
+  it("enviarYEsperar con el id de otro usuario queda pendiente y no envia su item", async () => {
+    const transporte = vi.fn<Transporte>(async () => OK);
+    const { a, b } = await armarDos(transporte);
+    const deA = await a.encolarEscaneo(esc);
+    const d = await b.enviarYEsperar(deA.id);
+    expect(d).toEqual({ tipo: "pendiente" });
+    expect(transporte).not.toHaveBeenCalled();
+  });
+
+  it("encolarNovedad con el id de una novedad de otro usuario falla sin pisarla", async () => {
+    const { a, b } = await armarDos();
+    const id = "44444444-4444-4444-8444-444444444444";
+    const datos = {
+      id,
+      objetivoId: "obj",
+      tipoId: "t",
+      texto: "x",
+      posicion: null,
+      empresaId: "e",
+    };
+    await a.encolarNovedad(datos, []);
+    await expect(
+      b.encolarNovedad({ ...datos, texto: "y" }, []),
+    ).rejects.toThrow(/otro usuario/i);
+    await a.cargar();
+    expect(a.estado().items[0]).toMatchObject({
+      payload: { texto: "x" },
+    });
+  });
+
+  it("no envia si la sesion del navegador ya no es la del dueno", async () => {
+    const nombre = `cc-${++contador}`;
+    const almacen = await abrirAlmacen({ nombre, usuarioId: "user-a" });
+    abiertos.push(almacen);
+    const transporte = vi.fn<Transporte>(async () => OK);
+    let vigente = false;
+    const cola = crearColaCliente({
+      almacen,
+      transporte,
+      candado: crearCandadoMemoria(),
+      entorno: entornoFalso(true).entorno,
+      sesionVigente: () => vigente,
+    });
+    await cola.encolarEscaneo(esc);
+    await cola.sincronizar();
+    expect(transporte).not.toHaveBeenCalled();
+    expect(cola.estado().items).toHaveLength(1);
+    vigente = true;
+    await cola.sincronizar();
+    expect(transporte).toHaveBeenCalledTimes(1);
   });
 });

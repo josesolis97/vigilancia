@@ -17,6 +17,7 @@ function fichaje(
 ): ItemCola {
   return {
     id: `f-${seq}`,
+    duenoId: "user-1",
     tipo: "fichaje",
     dispositivoEn: "2026-01-10T12:00:00.000Z",
     creadoSeq: seq,

@@ -6,27 +6,21 @@ import { GuardiaShell } from "@/shared/shell/guardia-shell";
 import { Skeleton } from "@/shared/ui/skeleton";
 
 import {
-  leerInicio,
-  leerSesion,
-  type InicioOffline,
-  type SesionOffline,
-} from "../application/cache-offline";
-import { abrirAlmacen } from "../infrastructure/almacen-idb";
+  cargarDatosOffline,
+  type DatosOffline,
+} from "../application/datos-offline";
 import { EstadoSync } from "./estado-sync";
 import { ProveedorCola } from "./proveedor-cola";
 import { VistaOffline } from "./vista-offline";
 
-type Cargado = {
-  pathname: string;
-  inicio: InicioOffline | null;
-  sesion: SesionOffline | null;
-};
+type Cargado = DatosOffline & { pathname: string };
 
 /**
  * Documento que el service worker entrega cuando una pantalla de /guardia o /q no se puede
- * pedir al servidor. Lee de IndexedDB lo que se guardo con conexion y arma la pantalla segun
- * la URL del navegador (que conserva la ruta original). No depende de ninguna sesion del
- * servidor: la cola se sincroniza cuando vuelve la red.
+ * pedir al servidor. Lee de IndexedDB lo que ESE usuario guardo con conexion (el usuario sale
+ * de las cookies de sesion) y arma la pantalla segun la URL del navegador (que conserva la
+ * ruta original). Sin sesion o sin cache propio no muestra datos de nadie. La cola se
+ * sincroniza cuando vuelve la red.
  */
 export function ShellOffline() {
   const [cargado, setCargado] = useState<Cargado | null>(null);
@@ -34,22 +28,8 @@ export function ShellOffline() {
   useEffect(() => {
     let vivo = true;
     void (async () => {
-      const almacen = await abrirAlmacen();
-      try {
-        const [inicio, sesion] = await Promise.all([
-          leerInicio(almacen),
-          leerSesion(almacen),
-        ]);
-        if (vivo) {
-          setCargado({
-            pathname: window.location.pathname,
-            inicio: inicio?.datos ?? null,
-            sesion: sesion?.datos ?? null,
-          });
-        }
-      } finally {
-        almacen.cerrar();
-      }
+      const datos = await cargarDatosOffline(document.cookie);
+      if (vivo) setCargado({ ...datos, pathname: window.location.pathname });
     })();
     return () => {
       vivo = false;
@@ -66,7 +46,7 @@ export function ShellOffline() {
   }
 
   return (
-    <ProveedorCola>
+    <ProveedorCola usuarioId={cargado.usuarioId}>
       <GuardiaShell
         nombre={cargado.sesion?.nombre ?? "Guardia"}
         empresaNombre={cargado.sesion?.empresaNombre ?? "Vigilancia"}

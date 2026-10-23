@@ -41,6 +41,7 @@ function cliente(
 
 const base = {
   id: "uuid-1",
+  duenoId: "user-1",
   dispositivoEn: "2026-01-10T12:00:00.000Z",
   creadoSeq: 1,
   estado: "enviando" as const,
