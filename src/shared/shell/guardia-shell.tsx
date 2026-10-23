@@ -1,4 +1,5 @@
-import { LogOut } from "lucide-react";
+import { KeyRound, LogOut } from "lucide-react";
+import Link from "next/link";
 import type { ReactNode } from "react";
 
 import { Button } from "@/shared/ui/button";
@@ -40,6 +41,11 @@ export function GuardiaShell({
           {nombre}
         </span>
         <ThemeToggle className="size-12" />
+        <Button asChild variant="ghost" size="icon" className="size-12">
+          <Link href="/cambiar-clave" aria-label="Cambiar contraseña">
+            <KeyRound className="size-5" />
+          </Link>
+        </Button>
         <form action={cerrarSesion}>
           <Button
             type="submit"

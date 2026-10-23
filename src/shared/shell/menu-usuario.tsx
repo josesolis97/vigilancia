@@ -1,6 +1,7 @@
 "use client";
 
-import { ChevronDown, LogOut } from "lucide-react";
+import { ChevronDown, KeyRound, LogOut } from "lucide-react";
+import Link from "next/link";
 
 import { iniciales } from "@/shared/lib/texto";
 import { Avatar, AvatarFallback } from "@/shared/ui/avatar";
@@ -59,6 +60,11 @@ export function MenuUsuario({
           <Badge variant="secondary">{ETIQUETA_ROL[rol]}</Badge>
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
+        <DropdownMenuItem asChild>
+          <Link href="/cambiar-clave" className="cursor-pointer">
+            <KeyRound className="size-4" /> Cambiar contraseña
+          </Link>
+        </DropdownMenuItem>
         <form action={cerrarSesion}>
           <DropdownMenuItem asChild>
             <button type="submit" className="w-full cursor-pointer">

@@ -62,7 +62,13 @@ export async function crearUsuarioTemporal(p: {
     debe_cambiar_clave: p.debeCambiarClave ?? false,
   });
   if (e2) throw new Error(e2.message);
-  return { id: data.user.id, email, password, empresaId: p.empresaId, rol: p.rol };
+  return {
+    id: data.user.id,
+    email,
+    password,
+    empresaId: p.empresaId,
+    rol: p.rol,
+  };
 }
 
 export async function clienteDe(

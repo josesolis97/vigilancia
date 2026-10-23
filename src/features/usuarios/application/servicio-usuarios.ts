@@ -92,7 +92,12 @@ export async function exigirAdmin(
   return { ok: true, admin: { adminId, empresaId } };
 }
 
-type UsuarioDestino = { id: string; rol: RolUsuario; activo: boolean; nombre: string };
+type UsuarioDestino = {
+  id: string;
+  rol: RolUsuario;
+  activo: boolean;
+  nombre: string;
+};
 
 /** El usuario debe ser de la empresa del admin; si no, "no encontrado" (sin filtrar existencia). */
 async function usuarioDeLaEmpresa(
@@ -144,25 +149,37 @@ export async function crearUsuario(
 
   const v = validarNuevoUsuario(crudo);
   if (!v.ok) {
-    return { ok: false, mensaje: "Revisá los datos del formulario.", errores: v.errores };
+    return {
+      ok: false,
+      mensaje: "Revisá los datos del formulario.",
+      errores: v.errores,
+    };
   }
   const { email, nombre, rol, objetivoIds } = v.valor;
   if (!(await objetivosDeLaEmpresa(ctx, admin, objetivoIds))) {
     return {
       ok: false,
       mensaje: "Revisá los datos del formulario.",
-      errores: { objetivos: "Alguno de los objetivos no existe en tu empresa." },
+      errores: {
+        objetivos: "Alguno de los objetivos no existe en tu empresa.",
+      },
     };
   }
 
-  const claveTemporal = generarClaveTemporal(ctx.aleatorio ?? aleatorioPorDefecto);
-  const { data: creado, error: errorAuth } = await ctx.servicio.auth.admin.createUser({
-    email,
-    password: claveTemporal,
-    email_confirm: true,
-  });
+  const claveTemporal = generarClaveTemporal(
+    ctx.aleatorio ?? aleatorioPorDefecto,
+  );
+  const { data: creado, error: errorAuth } =
+    await ctx.servicio.auth.admin.createUser({
+      email,
+      password: claveTemporal,
+      email_confirm: true,
+    });
   if (errorAuth || !creado.user) {
-    if (errorAuth?.code === "email_exists" || /already|registered/i.test(errorAuth?.message ?? "")) {
+    if (
+      errorAuth?.code === "email_exists" ||
+      /already|registered/i.test(errorAuth?.message ?? "")
+    ) {
       return {
         ok: false,
         mensaje: "Revisá los datos del formulario.",
@@ -217,7 +234,11 @@ export async function editarUsuario(
 
   const v = validarEdicionUsuario(crudo);
   if (!v.ok) {
-    return { ok: false, mensaje: "Revisá los datos del formulario.", errores: v.errores };
+    return {
+      ok: false,
+      mensaje: "Revisá los datos del formulario.",
+      errores: v.errores,
+    };
   }
   const { nombre, rol, objetivoIds } = v.valor;
 
@@ -240,7 +261,9 @@ export async function editarUsuario(
     return {
       ok: false,
       mensaje: "Revisá los datos del formulario.",
-      errores: { objetivos: "Alguno de los objetivos no existe en tu empresa." },
+      errores: {
+        objetivos: "Alguno de los objetivos no existe en tu empresa.",
+      },
     };
   }
 
@@ -317,9 +340,12 @@ export async function cambiarEstadoUsuario(
     .eq("empresa_id", admin.empresaId);
   if (error) return esUltimoAdmin(error) ? ULTIMO_ADMIN : ERROR_GENERICO;
 
-  const { error: errorAuth } = await ctx.servicio.auth.admin.updateUserById(usuario.id, {
-    ban_duration: activo ? "none" : BAN_INDEFINIDO,
-  });
+  const { error: errorAuth } = await ctx.servicio.auth.admin.updateUserById(
+    usuario.id,
+    {
+      ban_duration: activo ? "none" : BAN_INDEFINIDO,
+    },
+  );
   if (errorAuth) {
     await ctx.servicio
       .from("perfil")
@@ -344,14 +370,20 @@ export async function restablecerClaveUsuario(
   if (usuario.id === admin.adminId) {
     return {
       ok: false,
-      mensaje: "Para cambiar tu propia contraseña usá «Cambiar contraseña» del menú.",
+      mensaje:
+        "Para cambiar tu propia contraseña usá «Cambiar contraseña» del menú.",
     };
   }
   if (!usuario.activo) {
-    return { ok: false, mensaje: "Reactivá al usuario antes de restablecer su contraseña." };
+    return {
+      ok: false,
+      mensaje: "Reactivá al usuario antes de restablecer su contraseña.",
+    };
   }
 
-  const claveTemporal = generarClaveTemporal(ctx.aleatorio ?? aleatorioPorDefecto);
+  const claveTemporal = generarClaveTemporal(
+    ctx.aleatorio ?? aleatorioPorDefecto,
+  );
   // Primero la marca: si falla el cambio de clave, el usuario solo debera cambiarla igual.
   const { error } = await ctx.servicio
     .from("perfil")
@@ -359,9 +391,12 @@ export async function restablecerClaveUsuario(
     .eq("id", usuario.id)
     .eq("empresa_id", admin.empresaId);
   if (error) return ERROR_GENERICO;
-  const { error: errorAuth } = await ctx.servicio.auth.admin.updateUserById(usuario.id, {
-    password: claveTemporal,
-  });
+  const { error: errorAuth } = await ctx.servicio.auth.admin.updateUserById(
+    usuario.id,
+    {
+      password: claveTemporal,
+    },
+  );
   if (errorAuth) return ERROR_GENERICO;
   return { ok: true, claveTemporal };
 }

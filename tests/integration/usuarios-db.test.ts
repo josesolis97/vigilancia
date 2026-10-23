@@ -30,7 +30,10 @@ describe("usuario desactivado: sin acceso aunque conserve un JWT vigente", () =>
     const antes = await cliente.from("perfil").select("id");
     expect(antes.data?.length).toBeGreaterThan(1); // supervisor ve la empresa
 
-    await servicio.from("perfil").update({ activo: false }).eq("id", supervisor.id);
+    await servicio
+      .from("perfil")
+      .update({ activo: false })
+      .eq("id", supervisor.id);
 
     const despues = await cliente.from("perfil").select("id");
     expect(despues.error).toBeNull();
@@ -57,8 +60,14 @@ describe("usuario desactivado: sin acceso aunque conserve un JWT vigente", () =>
       rol: "supervisor",
     });
     const cliente = await clienteDe(supervisor);
-    await servicio.from("perfil").update({ activo: false }).eq("id", supervisor.id);
-    await servicio.from("perfil").update({ activo: true }).eq("id", supervisor.id);
+    await servicio
+      .from("perfil")
+      .update({ activo: false })
+      .eq("id", supervisor.id);
+    await servicio
+      .from("perfil")
+      .update({ activo: true })
+      .eq("id", supervisor.id);
     const { data } = await cliente.from("perfil").select("id");
     expect(data?.length).toBeGreaterThan(1);
   });
@@ -74,7 +83,10 @@ describe("el rol efectivo sale del perfil, no del JWT", () => {
     expect(
       ((await cliente.from("perfil").select("id")).data ?? []).length,
     ).toBeGreaterThan(1);
-    await servicio.from("perfil").update({ rol: "guardia" }).eq("id", supervisor.id);
+    await servicio
+      .from("perfil")
+      .update({ rol: "guardia" })
+      .eq("id", supervisor.id);
     const { data } = await cliente.from("perfil").select("id");
     expect(data).toEqual([{ id: supervisor.id }]);
   });
@@ -316,7 +328,10 @@ describe("listar_usuarios (solo admin, solo su empresa)", () => {
     const inactivable = await crearUsuarioTemporal({ empresaId, rol: "admin" });
     const cliente = await clienteDe(inactivable);
     expect((await cliente.rpc("listar_usuarios")).error).toBeNull();
-    await servicio.from("perfil").update({ activo: false }).eq("id", inactivable.id);
+    await servicio
+      .from("perfil")
+      .update({ activo: false })
+      .eq("id", inactivable.id);
     expect((await cliente.rpc("listar_usuarios")).error?.code).toBe("42501");
   });
 

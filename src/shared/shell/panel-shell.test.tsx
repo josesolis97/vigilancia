@@ -1,4 +1,5 @@
 import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
 import { PanelShell } from "./panel-shell";
@@ -82,6 +83,33 @@ describe("PanelShell", () => {
       .closest("[aria-disabled]");
     expect(fichajes).toHaveAttribute("aria-disabled", "true");
     expect(fichajes).toHaveTextContent(/pr.ximamente/i);
+  });
+
+  it("Usuarios aparece para el admin pero no para el supervisor", () => {
+    const { unmount } = montar("admin");
+    expect(
+      within(screen.getByRole("navigation", { name: /principal/i })).getByRole(
+        "link",
+        { name: "Usuarios" },
+      ),
+    ).toHaveAttribute("href", "/panel/usuarios");
+    unmount();
+    montar("supervisor");
+    expect(
+      within(
+        screen.getByRole("navigation", { name: /principal/i }),
+      ).queryByRole("link", { name: "Usuarios" }),
+    ).toBeNull();
+  });
+
+  it("el menu de usuario ofrece cambiar la contraseña", async () => {
+    montar();
+    await userEvent.click(
+      screen.getByRole("button", { name: /menú de usuario/i }),
+    );
+    expect(
+      await screen.findByRole("menuitem", { name: /cambiar contraseña/i }),
+    ).toHaveAttribute("href", "/cambiar-clave");
   });
 
   it("muestra las migas de pan de la ruta actual", () => {

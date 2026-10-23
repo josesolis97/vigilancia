@@ -22,10 +22,7 @@ export function validarCambioDeUsuario(p: {
 }
 
 const sinTildes = (s: string) =>
-  s
-    .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "")
-    .toLowerCase();
+  s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
 /** Busqueda por nombre o email (sin distinguir mayusculas ni tildes) y filtro por rol. */
 export function filtrarUsuarios<

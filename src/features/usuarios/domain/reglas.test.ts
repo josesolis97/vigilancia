@@ -9,7 +9,9 @@ describe("validarCambioDeUsuario (un admin no se degrada ni se desactiva)", () =
   const base = { actorId: ADMIN, objetivoId: OTRO, rolActual: "guardia" };
 
   it("permite cambiar a otro usuario", () => {
-    expect(validarCambioDeUsuario({ ...base, nuevoRol: "supervisor" })).toBeNull();
+    expect(
+      validarCambioDeUsuario({ ...base, nuevoRol: "supervisor" }),
+    ).toBeNull();
     expect(validarCambioDeUsuario({ ...base, desactivar: true })).toBeNull();
   });
 
@@ -68,18 +70,26 @@ describe("filtrarUsuarios", () => {
   ];
 
   it("sin filtros devuelve todos", () => {
-    expect(filtrarUsuarios(usuarios, { texto: "", rol: "todos" })).toHaveLength(4);
+    expect(filtrarUsuarios(usuarios, { texto: "", rol: "todos" })).toHaveLength(
+      4,
+    );
   });
 
   it("busca por nombre o email sin distinguir mayusculas ni tildes", () => {
     expect(
-      filtrarUsuarios(usuarios, { texto: "perez", rol: "todos" }).map((u) => u.id),
+      filtrarUsuarios(usuarios, { texto: "perez", rol: "todos" }).map(
+        (u) => u.id,
+      ),
     ).toEqual(["1"]);
     expect(
-      filtrarUsuarios(usuarios, { texto: "RAMOS", rol: "todos" }).map((u) => u.id),
+      filtrarUsuarios(usuarios, { texto: "RAMOS", rol: "todos" }).map(
+        (u) => u.id,
+      ),
     ).toEqual(["2"]);
     expect(
-      filtrarUsuarios(usuarios, { texto: "alvaro", rol: "todos" }).map((u) => u.id),
+      filtrarUsuarios(usuarios, { texto: "alvaro", rol: "todos" }).map(
+        (u) => u.id,
+      ),
     ).toEqual(["4"]);
   });
 
@@ -91,7 +101,9 @@ describe("filtrarUsuarios", () => {
 
   it("combina texto y rol", () => {
     expect(
-      filtrarUsuarios(usuarios, { texto: "al", rol: "guardia" }).map((u) => u.id),
+      filtrarUsuarios(usuarios, { texto: "al", rol: "guardia" }).map(
+        (u) => u.id,
+      ),
     ).toEqual(["4"]);
   });
 

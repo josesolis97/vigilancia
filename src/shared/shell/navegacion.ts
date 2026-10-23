@@ -6,6 +6,7 @@ import {
   Megaphone,
   Settings,
   Timer,
+  Users,
   type LucideIcon,
 } from "lucide-react";
 
@@ -57,6 +58,13 @@ export const ITEMS_PANEL: ItemNavegacion[] = [
     habilitado: true,
   },
   {
+    etiqueta: "Usuarios",
+    href: "/panel/usuarios",
+    icono: Users,
+    habilitado: true,
+    soloAdmin: true,
+  },
+  {
     etiqueta: "Configuración",
     href: "/panel/configuracion",
     icono: Settings,
@@ -91,6 +99,7 @@ const ETIQUETAS_SEGMENTO: Record<string, string> = {
   nuevo: "Nuevo plan",
   novedades: "Novedades",
   reportes: "Reportes",
+  usuarios: "Usuarios",
 };
 
 const COLECCIONES = new Set([

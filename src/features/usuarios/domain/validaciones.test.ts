@@ -90,14 +90,19 @@ describe("validarNuevoUsuario", () => {
       objetivos: [],
     });
     expect(r.ok).toBe(false);
-    if (!r.ok) expect(Object.keys(r.errores).sort()).toEqual(["email", "nombre", "rol"]);
+    if (!r.ok)
+      expect(Object.keys(r.errores).sort()).toEqual(["email", "nombre", "rol"]);
   });
 
   it("rechaza nombres de menos de 2 o mas de 80 caracteres", () => {
     expect(validarNuevoUsuario({ ...base, nombre: "A" }).ok).toBe(false);
     expect(validarNuevoUsuario({ ...base, nombre: "AB" }).ok).toBe(true);
-    expect(validarNuevoUsuario({ ...base, nombre: "a".repeat(80) }).ok).toBe(true);
-    expect(validarNuevoUsuario({ ...base, nombre: "a".repeat(81) }).ok).toBe(false);
+    expect(validarNuevoUsuario({ ...base, nombre: "a".repeat(80) }).ok).toBe(
+      true,
+    );
+    expect(validarNuevoUsuario({ ...base, nombre: "a".repeat(81) }).ok).toBe(
+      false,
+    );
   });
 
   it("rechaza ids de objetivo que no son UUID", () => {

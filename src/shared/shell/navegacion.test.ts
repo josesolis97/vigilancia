@@ -102,14 +102,43 @@ describe("itemsVisibles", () => {
     expect(etiquetas("supervisor")).not.toContain("Configuración");
   });
 
+  it("Usuarios solo lo ve el admin, y es un enlace habilitado", () => {
+    const etiquetas = (rol: "admin" | "supervisor") =>
+      itemsVisibles(ITEMS_PANEL, rol).map((i) => i.etiqueta);
+    expect(etiquetas("admin")).toContain("Usuarios");
+    expect(etiquetas("supervisor")).not.toContain("Usuarios");
+    expect(ITEMS_PANEL.find((i) => i.etiqueta === "Usuarios")).toMatchObject({
+      href: "/panel/usuarios",
+      habilitado: true,
+      soloAdmin: true,
+    });
+  });
+
   it("los modulos futuros estan deshabilitados", () => {
     const deshabilitados = ITEMS_PANEL.filter((i) => !i.habilitado).map(
       (i) => i.etiqueta,
     );
     expect(deshabilitados).toEqual(expect.arrayContaining(["Fichajes"]));
+    expect(deshabilitados).not.toContain("Usuarios");
     expect(deshabilitados).not.toContain("Reportes");
     expect(deshabilitados).not.toContain("Rondas");
     expect(deshabilitados).not.toContain("Novedades");
+  });
+});
+
+describe("migas de usuarios y fichajes", () => {
+  it("usuarios", () => {
+    expect(migasDe("/panel/usuarios").map((m) => m.etiqueta)).toEqual([
+      "Inicio",
+      "Usuarios",
+    ]);
+  });
+
+  it("fichajes", () => {
+    expect(migasDe("/panel/fichajes").map((m) => m.etiqueta)).toEqual([
+      "Inicio",
+      "Fichajes",
+    ]);
   });
 });
 

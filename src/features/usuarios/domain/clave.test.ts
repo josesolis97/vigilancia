@@ -66,7 +66,11 @@ describe("validarCambioDeClave", () => {
   });
 
   it("la nueva debe cumplir las reglas", () => {
-    const r = validarCambioDeClave({ ...buena, nueva: "corta", confirmacion: "corta" });
+    const r = validarCambioDeClave({
+      ...buena,
+      nueva: "corta",
+      confirmacion: "corta",
+    });
     expect(!r.ok && r.errores.nueva).toBeDefined();
   });
 
