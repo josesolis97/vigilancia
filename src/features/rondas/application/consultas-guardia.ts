@@ -9,6 +9,8 @@ export type PuntoRondaGuardia = {
   nombre: string;
   orden: number;
   escaneado: boolean;
+  /** Escaneo guardado en el dispositivo, todavia sin confirmar por el servidor. */
+  enCola?: boolean;
 };
 
 export type RondaGuardia = {

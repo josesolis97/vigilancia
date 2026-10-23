@@ -2,6 +2,7 @@
 
 import {
   CircleCheck,
+  Clock,
   Loader2,
   LocateFixed,
   ScanLine,
@@ -50,6 +51,7 @@ type Fase =
       resultado: Extract<ResultadoEscaneo, { ok: true }>;
       precisionM: number;
     }
+  | { fase: "encolado"; puntoNombre: string | null }
   | { fase: "error"; mensaje: string; reenviar?: DatosEscaneo };
 
 type Props = {
@@ -69,6 +71,8 @@ export function RondaContainer(props: Props) {
   const [puntos, setPuntos] = useState(ronda.puntos);
   const [estado, setEstado] = useState(ronda.estado);
   const [fase, setFase] = useState<Fase>({ fase: "reposo" });
+  // Escaneos guardados en el dispositivo y todavia sin confirmar (offline).
+  const [enCola, setEnCola] = useState<ReadonlySet<string>>(new Set());
   // El gate cuenta con un turno abierto: esta pantalla solo existe con turno.
   const ubicacion = useMemo(
     () =>
@@ -87,6 +91,11 @@ export function RondaContainer(props: Props) {
     setFase({ fase: "enviando" });
     const r = await props.enviar(datos);
     enviando.current = false;
+    if (!r.ok && r.motivo === "encolado") {
+      const id = r.puntoControlId;
+      if (id) setEnCola((previos) => new Set(previos).add(id));
+      return setFase({ fase: "encolado", puntoNombre: r.puntoNombre });
+    }
     if (!r.ok) {
       return setFase({
         fase: "error",
@@ -241,6 +250,45 @@ export function RondaContainer(props: Props) {
           </div>
         </div>
       )}
+      {fase.fase === "encolado" && (
+        <section
+          aria-label="Escaneo guardado"
+          className="border-info/50 bg-info-suave space-y-4 rounded-2xl border-2 p-5"
+        >
+          <div className="flex items-start gap-3">
+            <Clock className="text-info size-10 shrink-0" aria-hidden="true" />
+            <div className="min-w-0 space-y-1">
+              <h2 className="text-info text-2xl leading-tight font-bold">
+                Escaneo guardado
+              </h2>
+              {fase.puntoNombre && (
+                <p className="text-lg font-semibold">{fase.puntoNombre}</p>
+              )}
+              <p className="text-base">
+                Quedó en el dispositivo y se enviará cuando haya conexión. El
+                servidor lo valida al sincronizar.
+              </p>
+            </div>
+          </div>
+          <Button
+            type="button"
+            size="touch"
+            className="w-full"
+            onClick={() => setFase({ fase: "camara" })}
+          >
+            <ScanLine /> Escanear otro punto
+          </Button>
+          <Button
+            type="button"
+            size="touch"
+            variant="outline"
+            className="w-full"
+            onClick={() => setFase({ fase: "reposo" })}
+          >
+            Listo
+          </Button>
+        </section>
+      )}
       {fase.fase === "resultado" && (
         <ResultadoEscaneoVista
           resultado={fase.resultado}
@@ -271,7 +319,13 @@ export function RondaContainer(props: Props) {
         </p>
       )}
 
-      <PuntosRonda puntos={puntos} ordenObligatorio={ronda.ordenObligatorio} />
+      <PuntosRonda
+        puntos={puntos.map((p) => ({
+          ...p,
+          enCola: !p.escaneado && (p.enCola || enCola.has(p.id)),
+        }))}
+        ordenObligatorio={ronda.ordenObligatorio}
+      />
 
       {puedeEscanear && fase.fase !== "camara" && (
         <div className="bg-background/95 sticky bottom-0 -mx-4 mt-auto border-t px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] backdrop-blur">

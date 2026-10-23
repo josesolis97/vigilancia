@@ -1,6 +1,6 @@
 "use client";
 
-import { Loader2, LocateFixed, TriangleAlert } from "lucide-react";
+import { Clock, Loader2, LocateFixed, TriangleAlert } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 
@@ -34,6 +34,7 @@ type Fase =
       resultado: Extract<ResultadoEscaneo, { ok: true }>;
       precisionM: number;
     }
+  | { fase: "encolado"; puntoNombre: string | null }
   | { fase: "error"; mensaje: string; reintentable: boolean };
 
 const clave = (token: string) => `escaneo-q:${token}`;
@@ -97,6 +98,9 @@ export function EscaneoDirecto({
       precisionM: lectura.posicion.precisionM,
       dispositivoEn: new Date().toISOString(),
     });
+    if (!r.ok && r.motivo === "encolado") {
+      return setFase({ fase: "encolado", puntoNombre: r.puntoNombre });
+    }
     if (!r.ok) {
       return setFase({
         fase: "error",
@@ -172,6 +176,36 @@ export function EscaneoDirecto({
             </Button>
           </div>
         </div>
+      )}
+      {fase.fase === "encolado" && (
+        <section
+          aria-label="Escaneo guardado"
+          className="border-info/50 bg-info-suave space-y-4 rounded-2xl border-2 p-5"
+        >
+          <div className="flex items-start gap-3">
+            <Clock className="text-info size-10 shrink-0" aria-hidden="true" />
+            <div className="min-w-0 space-y-1">
+              <h2 className="text-info text-2xl leading-tight font-bold">
+                Escaneo guardado
+              </h2>
+              {fase.puntoNombre && (
+                <p className="text-lg font-semibold">{fase.puntoNombre}</p>
+              )}
+              <p className="text-base">
+                Quedó en el dispositivo y se enviará cuando haya conexión. El
+                servidor lo valida al sincronizar.
+              </p>
+            </div>
+          </div>
+          <Button
+            type="button"
+            size="touch"
+            className="w-full"
+            onClick={() => ir("/guardia")}
+          >
+            Ir a mis rondas
+          </Button>
+        </section>
       )}
       {fase.fase === "resultado" && (
         <ResultadoEscaneoVista

@@ -250,3 +250,67 @@ describe("RondaContainer", () => {
     );
   });
 });
+
+describe("RondaContainer: escaneo sin conexion (R6.1, R6.2)", () => {
+  const encolado = (puntoControlId: string | null = "a") =>
+    ({
+      ok: false,
+      motivo: "encolado",
+      puntoControlId,
+      puntoNombre: "Portón",
+    }) as ResultadoEscaneo;
+
+  it("un escaneo guardado en el dispositivo se informa y marca el punto como pendiente de enviar", async () => {
+    const m = montar({ enviar: async () => encolado() });
+    await abrirCamara();
+    m.leer(TOKEN);
+    expect(await screen.findByText("Escaneo guardado")).toBeInTheDocument();
+    expect(
+      screen.getByText(/se enviará cuando haya conexión/i),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Pendiente de enviar")).toBeInTheDocument();
+    // No cuenta como hecho hasta que el servidor lo valide.
+    expect(screen.getByText(/0 de 2 puntos/)).toBeInTheDocument();
+  });
+
+  it("sin punto conocido igual informa el guardado y no marca ningun punto", async () => {
+    const m = montar({ enviar: async () => encolado(null) });
+    await abrirCamara();
+    m.leer(TOKEN);
+    expect(await screen.findByText("Escaneo guardado")).toBeInTheDocument();
+    expect(screen.queryByText("Pendiente de enviar")).not.toBeInTheDocument();
+  });
+
+  it("se puede seguir escaneando otro punto despues de un escaneo guardado", async () => {
+    const m = montar({ enviar: async () => encolado() });
+    await abrirCamara();
+    m.leer(TOKEN);
+    await userEvent.click(
+      await screen.findByRole("button", { name: /escanear otro punto/i }),
+    );
+    expect(m.posicionPuntual).toHaveBeenCalledTimes(1);
+    await waitFor(() =>
+      expect(
+        screen.getByRole("button", { name: /cancelar/i }),
+      ).toBeInTheDocument(),
+    );
+  });
+
+  it("los puntos que ya vienen marcados en cola (tras reabrir la app) se muestran pendientes", () => {
+    montar({
+      ronda: ronda({
+        puntos: [
+          {
+            id: "a",
+            nombre: "Portón",
+            orden: 1,
+            escaneado: false,
+            enCola: true,
+          },
+          { id: "b", nombre: "Depósito", orden: 2, escaneado: false },
+        ],
+      }),
+    });
+    expect(screen.getAllByText("Pendiente de enviar")).toHaveLength(1);
+  });
+});

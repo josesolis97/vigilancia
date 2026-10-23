@@ -1,4 +1,4 @@
-import { CircleCheck } from "lucide-react";
+import { CircleCheck, Clock } from "lucide-react";
 
 import { cn } from "@/shared/lib/utils";
 import { StatusBadge } from "@/shared/ui/status-badge";
@@ -36,9 +36,11 @@ export function PuntosRonda({
               "flex min-h-14 items-center gap-3 rounded-xl border-2 px-4 py-2",
               p.escaneado
                 ? "border-exito/40 bg-exito-suave"
-                : siguiente?.id === p.id
-                  ? "border-primary bg-card"
-                  : "bg-card border-border",
+                : p.enCola
+                  ? "border-info/40 bg-info-suave"
+                  : siguiente?.id === p.id
+                    ? "border-primary bg-card"
+                    : "bg-card border-border",
             )}
           >
             {p.escaneado ? (
@@ -46,6 +48,8 @@ export function PuntosRonda({
                 className="text-exito size-7 shrink-0"
                 aria-hidden="true"
               />
+            ) : p.enCola ? (
+              <Clock className="text-info size-7 shrink-0" aria-hidden="true" />
             ) : (
               <span
                 aria-hidden="true"
@@ -61,7 +65,10 @@ export function PuntosRonda({
               {siguiente?.id === p.id && (
                 <StatusBadge tono="info">Siguiente</StatusBadge>
               )}
-              {(p.escaneado || siguiente?.id !== p.id) && (
+              {p.enCola && !p.escaneado && (
+                <StatusBadge tono="info">Pendiente de enviar</StatusBadge>
+              )}
+              {!p.enCola && (p.escaneado || siguiente?.id !== p.id) && (
                 <StatusBadge tono={p.escaneado ? "ok" : "neutro"}>
                   {p.escaneado ? "Escaneado" : "Pendiente"}
                 </StatusBadge>

@@ -148,3 +148,25 @@ describe("EscaneoDirecto (/q/[token])", () => {
     expect(onIr).toHaveBeenCalledWith("/guardia");
   });
 });
+
+describe("EscaneoDirecto: sin conexion", () => {
+  it("un escaneo guardado en el dispositivo lo informa y lleva a las rondas", async () => {
+    const { onIr } = montar({
+      enviar: async () => ({
+        ok: false,
+        motivo: "encolado",
+        puntoControlId: "p1",
+        puntoNombre: "Portón",
+      }),
+    });
+    expect(await screen.findByText("Escaneo guardado")).toBeInTheDocument();
+    expect(screen.getByText("Portón")).toBeInTheDocument();
+    expect(
+      screen.getByText(/se enviará cuando haya conexión/i),
+    ).toBeInTheDocument();
+    await userEvent.click(
+      screen.getByRole("button", { name: /ir a mis rondas/i }),
+    );
+    expect(onIr).toHaveBeenCalledWith("/guardia");
+  });
+});
