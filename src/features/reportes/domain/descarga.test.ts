@@ -21,6 +21,14 @@ describe("nombreDeContentDisposition", () => {
     expect(nombreDeContentDisposition("attachment", "x.pdf")).toBe("x.pdf");
   });
 
+  it("descarta nombres hechos solo de puntos", () => {
+    for (const malo of ["..", "a..b.pdf", "...", "x..pdf"]) {
+      expect(
+        nombreDeContentDisposition(`attachment; filename="${malo}"`, "x.pdf"),
+      ).toBe("x.pdf");
+    }
+  });
+
   it("descarta un nombre con rutas o caracteres raros", () => {
     expect(
       nombreDeContentDisposition(

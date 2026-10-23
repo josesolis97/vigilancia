@@ -30,6 +30,7 @@ describe("formatearPorcentaje", () => {
     expect(formatearPorcentaje(0)).toBe("0 %");
     expect(formatearPorcentaje(100)).toBe("100 %");
     expect(formatearPorcentaje(33.3)).toBe("33,3 %");
+    expect(formatearPorcentaje(33.33)).toBe("33,3 %"); // un decimal como maximo
   });
 
   it("null = no aplica", () => {

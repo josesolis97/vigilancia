@@ -6,7 +6,7 @@ const FIRMA_PNG = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
 const FIRMA_JPG = [0xff, 0xd8, 0xff];
 
 const empieza = (bytes: Uint8Array, firma: number[]) =>
-  bytes.length >= firma.length && firma.every((b, i) => bytes[i] === b);
+  firma.every((b, i) => bytes[i] === b);
 
 /**
  * react-pdf solo dibuja PNG y JPEG. El bucket tambien admite WebP: ese logo se omite (el
@@ -35,8 +35,8 @@ export async function obtenerLogoPdf(
     const ruta = marca?.logo_path;
     if (typeof ruta !== "string" || ruta === "") return null;
 
-    const { data, error } = await supabase.storage.from("marca").download(ruta);
-    if (error || !data) return null;
+    const { data } = await supabase.storage.from("marca").download(ruta);
+    if (!data) return null; // sin archivo o sin permiso: Storage devuelve error y data nula
 
     const bytes = new Uint8Array(await data.arrayBuffer());
     const formato = detectarFormatoLogo(bytes);
