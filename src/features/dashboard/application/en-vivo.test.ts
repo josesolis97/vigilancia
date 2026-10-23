@@ -148,6 +148,18 @@ describe("iniciarEnVivo: Realtime", () => {
     expect(estados).toEqual(["sondeo", "en_vivo", "sondeo"]);
   });
 
+  it("al conectar (o reconectar) consulta una vez: cubre lo ocurrido antes de estar suscripto", async () => {
+    const refrescar = vi.fn(async () => {});
+    const s = suscripcionFalsa();
+    iniciarEnVivo({ refrescar, suscribir: s.suscribir });
+    s.conexion(false);
+    await vi.advanceTimersByTimeAsync(AGRUPAR_EVENTOS_MS * 2);
+    expect(refrescar).not.toHaveBeenCalled();
+    s.conexion(true);
+    await vi.advanceTimersByTimeAsync(AGRUPAR_EVENTOS_MS);
+    expect(refrescar).toHaveBeenCalledTimes(1);
+  });
+
   it("sin suscripcion el estado queda en sondeo", () => {
     const estados: EstadoEnVivo[] = [];
     iniciarEnVivo({

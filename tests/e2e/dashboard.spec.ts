@@ -92,6 +92,8 @@ test("una novedad critica aparece en el panel sin recargar (Realtime)", async ({
   const novedades = page.getByRole("region", { name: /novedades recientes/i });
   await expect(page.getByText("Sin novedades registradas")).toBeVisible();
   await expect(page.getByText("En vivo")).toBeVisible({ timeout: 20_000 });
+  // Tras SUBSCRIBED el servidor tarda un instante en empezar a entregar cambios.
+  await page.waitForTimeout(2_000);
 
   let cargas = 0;
   page.on("load", () => (cargas += 1));

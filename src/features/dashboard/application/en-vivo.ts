@@ -81,9 +81,13 @@ export function iniciarEnVivo(o: {
   estado("sondeo");
   let cancelar: (() => void) | undefined;
   try {
-    cancelar = o.suscribir?.(alCambio, (conectado) =>
-      estado(conectado ? "en_vivo" : "sondeo"),
-    );
+    cancelar = o.suscribir?.(alCambio, (conectado) => {
+      const antes = ultimoEstado;
+      estado(conectado ? "en_vivo" : "sondeo");
+      // Lo ocurrido entre cargar la pagina y estar suscripto (o durante una caida) no llego
+      // por el socket: al conectar se consulta una vez.
+      if (conectado && antes !== "en_vivo") alCambio();
+    });
   } catch {
     estado("sondeo");
   }
