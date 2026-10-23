@@ -12,6 +12,7 @@ import { crearClienteNavegador } from "@/shared/supabase/navegador";
 import {
   guardarSesion,
   leerInicio,
+  leerSesion,
   type InicioOffline,
   type SesionOffline,
 } from "../application/cache-offline";
@@ -69,6 +70,9 @@ export function ProveedorCola({ children, sesion = null, transporte }: Props) {
       if (!vivo) return almacen.cerrar();
       cerrar = () => almacen.cerrar();
       if (sesionRef.current) await guardarSesion(almacen, sesionRef.current);
+      // Sin sesion del servidor (shell offline): la ultima que se guardo con conexion.
+      const sesionCache =
+        sesionRef.current ?? (await leerSesion(almacen))?.datos ?? null;
       const cacheInicio = await leerInicio(almacen);
       const cola = crearColaCliente({
         almacen,
@@ -102,7 +106,7 @@ export function ProveedorCola({ children, sesion = null, transporte }: Props) {
       const base = {
         cola,
         cargada: true,
-        sesion: sesionRef.current,
+        sesion: sesionCache,
         inicio: (cacheInicio?.datos ?? null) as InicioOffline | null,
       };
       const publicar = (estado: EstadoCola) => {
