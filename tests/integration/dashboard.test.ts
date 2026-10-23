@@ -39,6 +39,8 @@ const OBJ_Y = "bbbbbbbb-0000-0000-0000-0000000009e4"; // Y
 const OBJ_MUCHAS = "bbbbbbbb-0000-0000-0000-0000000009e9"; // X, mas filas que el limite
 const PM1 = "dddddddd-0000-0000-0000-0000000009e9";
 const OBJ_INACTIVO = "bbbbbbbb-0000-0000-0000-0000000009ea"; // X, dado de baja
+const OBJ_ALAMO = "bbbbbbbb-0000-0000-0000-0000000009eb"; // X, nombre con tilde y minuscula
+const OBJ_ZORRO = "bbbbbbbb-0000-0000-0000-0000000009ec"; // X, empieza con Z mayuscula
 const PLAN_A1 = "cccccccc-0000-0000-0000-0000000009e1";
 const PLAN_A2 = "cccccccc-0000-0000-0000-0000000009e2";
 const PLAN_A3 = "cccccccc-0000-0000-0000-0000000009e3";
@@ -68,7 +70,15 @@ const NOV_CORRECCION = "a1000000-0000-0000-0000-0000000009e5";
 const NOV_B = "a1000000-0000-0000-0000-0000000009e6";
 const NOV_Y = "a1000000-0000-0000-0000-0000000009e7";
 
-const OBJETIVOS_X = [OBJ_A, OBJ_B, OBJ_VACIO, OBJ_MUCHAS, OBJ_INACTIVO];
+const OBJETIVOS_X = [
+  OBJ_A,
+  OBJ_B,
+  OBJ_VACIO,
+  OBJ_MUCHAS,
+  OBJ_INACTIVO,
+  OBJ_ALAMO,
+  OBJ_ZORRO,
+];
 const TODOS = [...OBJETIVOS_X, OBJ_Y];
 const lista = (ids: string[]) => ids.map((i) => `'${i}'`).join(",");
 
@@ -244,6 +254,8 @@ beforeAll(async () => {
       objetivo(OBJ_Y, EMPRESA_Y, "D9 Sucursal Y"),
       objetivo(OBJ_MUCHAS, EMPRESA_X, "D9 Muchas"),
       objetivo(OBJ_INACTIVO, EMPRESA_X, "D9 Inactivo", false),
+      objetivo(OBJ_ALAMO, EMPRESA_X, "D9 álamo"),
+      objetivo(OBJ_ZORRO, EMPRESA_X, "D9 Zorro"),
     ]);
   expect(o.error).toBeNull();
   await servicio.from("asignacion_objetivo").insert([
@@ -1022,11 +1034,14 @@ describe("opciones del filtro: objetivos activos de la empresa", () => {
   it("lista solo los objetivos activos de la empresa, por nombre", async () => {
     const r = await objetivosParaFiltro(supervisorX);
     const mios = r.filter((o) => TODOS.includes(o.id));
+    // orden alfabetico en espanol (no binario): "álamo" antes que "Zorro"
     expect(mios.map((o) => o.nombre)).toEqual([
+      "D9 álamo",
       "D9 Muchas",
       "D9 Planta A",
       "D9 Planta B",
       "D9 Vacio",
+      "D9 Zorro",
     ]);
     expect(r.map((o) => o.id)).not.toContain(OBJ_Y);
     expect(r.map((o) => o.id)).not.toContain(OBJ_INACTIVO);
@@ -1042,6 +1057,19 @@ describe("opciones del filtro: objetivos activos de la empresa", () => {
     const r = await objetivosParaFiltro(supervisorY);
     expect(r.map((o) => o.id)).toContain(OBJ_Y);
     for (const o of OBJETIVOS_X) expect(r.map((x) => x.id)).not.toContain(o);
+  });
+
+  it("tz de la empresa de cada usuario", async () => {
+    sqlAdmin(
+      `update public.empresa set tz = 'America/Montevideo' where id = '${EMPRESA_Y}';`,
+    );
+    try {
+      expect(await tzDeEmpresa(supervisorY)).toBe("America/Montevideo");
+    } finally {
+      sqlAdmin(
+        `update public.empresa set tz = 'America/Argentina/Buenos_Aires' where id = '${EMPRESA_Y}';`,
+      );
+    }
   });
 
   it("tz de la empresa (por defecto Buenos Aires)", async () => {

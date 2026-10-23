@@ -149,6 +149,99 @@ describe("PanelOperativo: estados vacios explicitos (R7.1)", () => {
   });
 });
 
+describe("PanelOperativo: tono de los indicadores (lo urgente se ve)", () => {
+  it("sin datos todos los indicadores son neutros salvo pendientes (informativo)", () => {
+    pintar(PANEL_VACIO);
+    for (const nombre of [
+      /guardias en turno/i,
+      /rondas vencidas/i,
+      /rondas incompletas/i,
+      /novedades críticas/i,
+      /escaneos inválidos/i,
+    ]) {
+      expect(tarjeta(nombre)).toHaveAttribute("data-tono", "neutro");
+    }
+    expect(tarjeta(/rondas pendientes/i)).toHaveAttribute("data-tono", "info");
+  });
+
+  it("vencidas y criticas en peligro; incompletas y escaneos invalidos en alerta", () => {
+    pintar({
+      enTurno: [],
+      rondas: [ronda("v", "vencida"), ronda("i", "incompleta")],
+      novedades: [novedad("c", "critica")],
+      escaneosInvalidos: [escaneo("e")],
+    });
+    expect(tarjeta(/rondas vencidas/i)).toHaveAttribute("data-tono", "peligro");
+    expect(tarjeta(/rondas incompletas/i)).toHaveAttribute(
+      "data-tono",
+      "alerta",
+    );
+    expect(tarjeta(/novedades críticas/i)).toHaveAttribute(
+      "data-tono",
+      "peligro",
+    );
+    expect(tarjeta(/escaneos inválidos/i)).toHaveAttribute(
+      "data-tono",
+      "alerta",
+    );
+  });
+
+  it("una novedad que no es critica no enciende el indicador de criticas", () => {
+    pintar({ ...PANEL_VACIO, novedades: [novedad("a", "alta")] });
+    expect(tarjeta(/novedades críticas/i)).toHaveAttribute(
+      "data-tono",
+      "neutro",
+    );
+  });
+});
+
+describe("PanelOperativo: lo que no aplica no se muestra", () => {
+  it("sin marcas, no aparecen 'Sincronizada tarde', 'Corregida' ni 'Reloj sospechoso'", () => {
+    pintar({
+      enTurno: [],
+      rondas: [ronda("a", "completa")],
+      novedades: [novedad("n", "info")],
+      escaneosInvalidos: [escaneo("e")],
+    });
+    expect(screen.queryByText("Sincronizada tarde")).toBeNull();
+    expect(screen.queryByText("Corregida")).toBeNull();
+    expect(screen.queryByText("Reloj sospechoso")).toBeNull();
+    expect(screen.queryByText(/atención inmediata/i)).toBeNull();
+  });
+
+  it("con un objetivo filtrado no se repite el nombre del objetivo en cada ronda", () => {
+    pintar(
+      { ...PANEL_VACIO, rondas: [ronda("a", "pendiente")] },
+      { objetivoId: "o1" },
+    );
+    expect(
+      within(seccion(/rondas de hoy/i)).queryByText("Planta Norte"),
+    ).toBeNull();
+  });
+
+  it("sin filtro, cada ronda dice a que objetivo pertenece", () => {
+    pintar({ ...PANEL_VACIO, rondas: [ronda("a", "pendiente")] });
+    expect(
+      within(seccion(/rondas de hoy/i)).getByText("Planta Norte"),
+    ).toBeInTheDocument();
+  });
+
+  it("el indicador de guardias en turno cuenta guardias, no rondas", () => {
+    pintar({
+      ...PANEL_VACIO,
+      enTurno: [guardia(), guardia({ guardiaId: "g2" })],
+      rondas: [
+        ronda("1", "pendiente"),
+        ronda("2", "pendiente"),
+        ronda("3", "pendiente"),
+      ],
+    });
+    expect(
+      within(tarjeta(/guardias en turno/i)).getByText("2"),
+    ).toBeInTheDocument();
+  });
+});
+
 describe("PanelOperativo: guardias en turno", () => {
   it("lista guardia, objetivo y hora de ingreso en hora local", () => {
     pintar({

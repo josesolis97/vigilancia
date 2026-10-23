@@ -1,5 +1,6 @@
 import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { renderToString } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { Suscripcion } from "../application/en-vivo";
@@ -194,6 +195,47 @@ describe("PanelEnVivo: actualizacion manual y hora", () => {
     const { cargar } = pintar();
     await user.click(screen.getByRole("button", { name: /actualizar/i }));
     expect(cargar).toHaveBeenCalledTimes(1);
+  });
+
+  it("mientras consulta el boton queda deshabilitado y despues se habilita", async () => {
+    const user = userEvent.setup();
+    let resolver: (d: DatosPanel) => void = () => {};
+    const cargar = vi.fn(
+      () =>
+        new Promise<DatosPanel>((r) => {
+          resolver = r;
+        }),
+    );
+    pintar({ cargar });
+    const boton = screen.getByRole("button", { name: /actualizar/i });
+    expect(boton).toBeEnabled();
+    await user.click(boton);
+    expect(boton).toBeDisabled();
+    await act(async () => resolver(PANEL_VACIO));
+    expect(boton).toBeEnabled();
+  });
+
+  it("el boton tiene nombre accesible 'Actualizar ahora'", () => {
+    pintar();
+    expect(
+      screen.getByRole("button", { name: "Actualizar ahora" }),
+    ).toBeInTheDocument();
+  });
+
+  it("el HTML del servidor no promete 'En vivo' antes de conectar", () => {
+    const html = renderToString(
+      <PanelEnVivo
+        inicial={PANEL_VACIO}
+        generadoEn="2026-10-22T15:00:00Z"
+        objetivoId={null}
+        objetivos={objetivos}
+        tz={TZ}
+        cargar={async () => PANEL_VACIO}
+        suscribir={suscripcionFalsa().suscribir}
+      />,
+    );
+    expect(html).toContain("Se actualiza cada 30 s");
+    expect(html).not.toContain("En vivo");
   });
 
   it("muestra la hora de la ultima actualizacion en hora local", async () => {

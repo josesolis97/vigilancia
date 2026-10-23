@@ -73,7 +73,7 @@ function Indicador({
   tono: Tono;
 }) {
   return (
-    <li>
+    <li data-tono={tono}>
       <Card className={cn("h-full gap-2 px-4 py-4", TONO_BORDE[tono])}>
         <div className="flex items-start justify-between gap-2">
           <p className="text-muted-foreground text-sm leading-tight">
