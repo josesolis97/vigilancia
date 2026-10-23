@@ -158,6 +158,10 @@ test("ronda offline: escaneo del QR + novedad con foto, y sincronizacion tardia 
   await page.getByLabel("Objetivo").selectOption(OBJ);
   await page.getByRole("button", { name: /fichar ingreso/i }).click();
   await expect(page.getByText("Ingreso registrado.")).toBeVisible();
+  // El refresco del servidor tras confirmarse el ingreso NO reinicia la pantalla (el estado
+  // del container, p. ej. este mensaje, sobrevive).
+  await page.waitForTimeout(3_000);
+  await expect(page.getByText("Ingreso registrado.")).toBeVisible();
 
   // El cache del inicio refleja el turno abierto y las rondas del objetivo.
   await expect
