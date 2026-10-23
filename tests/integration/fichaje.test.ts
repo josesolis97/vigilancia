@@ -396,6 +396,7 @@ describe("corregir_fichaje: correccion de supervisor via corrige_a (R3.6)", () =
       p_corrige_a: original,
       p_tipo: "egreso",
       p_dispositivo_en: new Date().toISOString(),
+      p_motivo: "Correccion de prueba",
     });
     expect(r.error).toBeNull();
     expect(r.data).toMatchObject({
@@ -420,6 +421,7 @@ describe("corregir_fichaje: correccion de supervisor via corrige_a (R3.6)", () =
       p_corrige_a: original,
       p_tipo: "egreso",
       p_dispositivo_en: new Date().toISOString(),
+      p_motivo: "Correccion de prueba",
     };
     await supervisorX.rpc("corregir_fichaje", p);
     expect((await supervisorX.rpc("corregir_fichaje", p)).error).toBeNull();
@@ -433,6 +435,7 @@ describe("corregir_fichaje: correccion de supervisor via corrige_a (R3.6)", () =
       p_corrige_a: corrige,
       p_tipo: "egreso",
       p_dispositivo_en: new Date().toISOString(),
+      p_motivo: "Correccion de prueba",
     });
     expect(
       (await guardiaX.rpc("corregir_fichaje", p(original))).error,
