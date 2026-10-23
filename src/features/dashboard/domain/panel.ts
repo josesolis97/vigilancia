@@ -113,6 +113,30 @@ export function progresoRonda(r: Pick<RondaHoy, "puntosOk" | "puntosTotal">) {
   return `${r.puntosOk} de ${r.puntosTotal}`;
 }
 
+const PRIORIDAD_RONDA: Record<EstadoRondaPanel, number> = {
+  vencida: 0,
+  incompleta: 1,
+  en_curso: 2,
+  pendiente: 3,
+  completa: 4,
+};
+
+/** Lo que requiere accion (vencidas, incompletas) primero; luego por hora de inicio. */
+export function ordenarRondasPorAtencion(
+  rondas: readonly RondaHoy[],
+): RondaHoy[] {
+  return [...rondas].sort(
+    (a, b) =>
+      PRIORIDAD_RONDA[a.estadoEfectivo] - PRIORIDAD_RONDA[b.estadoEfectivo] ||
+      a.programadaInicio.localeCompare(b.programadaInicio),
+  );
+}
+
+/** Conteo de una lista acotada: al llegar al tope se marca "15+" (puede haber mas). */
+export function conteoConTope(cantidad: number, tope: number): string {
+  return cantidad >= tope ? `${tope}+` : String(cantidad);
+}
+
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**

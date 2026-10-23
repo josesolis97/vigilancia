@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { esGravedad } from "@/features/novedades/domain/tipo-novedad";
+import { TZ_POR_DEFECTO } from "@/shared/tiempo/formato";
 
 import type {
   DatosPanel,
@@ -26,14 +27,9 @@ type Fila = Record<string, unknown>;
 const texto = (v: unknown) => (typeof v === "string" ? v : "");
 const textoONulo = (v: unknown) => (typeof v === "string" ? v : null);
 
-function filtrar<T extends { eq(c: string, v: string): T }>(
-  consulta: T,
-  filtro: FiltroPanel,
-): T {
-  return filtro.objetivoId
-    ? consulta.eq("objetivo_id", filtro.objetivoId)
-    : consulta;
-}
+/** Condicion del filtro por objetivo; sin objetivo no agrega ninguna. */
+const porObjetivo = (filtro: FiltroPanel) =>
+  filtro.objetivoId ? { objetivo_id: filtro.objetivoId } : {};
 
 function exigir<T>(r: { data: T[] | null; error: { message: string } | null }) {
   if (r.error) throw new Error(r.error.message);
@@ -45,14 +41,13 @@ export async function guardiasEnTurno(
   filtro: FiltroPanel,
 ): Promise<GuardiaEnTurno[]> {
   const filas = exigir<Fila>(
-    await filtrar(
-      supabase
-        .from("panel_guardias_en_turno")
-        .select(
-          "guardia_id, guardia_nombre, objetivo_id, objetivo_nombre, desde, fuera_de_zona, precision_baja",
-        ),
-      filtro,
-    ).order("desde", { ascending: true }),
+    await supabase
+      .from("panel_guardias_en_turno")
+      .select(
+        "guardia_id, guardia_nombre, objetivo_id, objetivo_nombre, desde, fuera_de_zona, precision_baja",
+      )
+      .match(porObjetivo(filtro))
+      .order("desde", { ascending: true }),
   );
   return filas.map((f) => ({
     guardiaId: texto(f.guardia_id),
@@ -70,14 +65,13 @@ export async function rondasDeHoy(
   filtro: FiltroPanel,
 ): Promise<RondaHoy[]> {
   const filas = exigir<Fila>(
-    await filtrar(
-      supabase
-        .from("panel_rondas_hoy")
-        .select(
-          "ejecucion_id, objetivo_id, objetivo_nombre, plan_nombre, programada_inicio, ventana_fin, estado, estado_efectivo, puntos_total, puntos_ok, sincronizada_tarde",
-        ),
-      filtro,
-    ).order("programada_inicio", { ascending: true }),
+    await supabase
+      .from("panel_rondas_hoy")
+      .select(
+        "ejecucion_id, objetivo_id, objetivo_nombre, plan_nombre, programada_inicio, ventana_fin, estado, estado_efectivo, puntos_total, puntos_ok, sincronizada_tarde",
+      )
+      .match(porObjetivo(filtro))
+      .order("programada_inicio", { ascending: true }),
   );
   return filas.map((f) => ({
     id: texto(f.ejecucion_id),
@@ -100,14 +94,12 @@ export async function novedadesRecientes(
   limite = LIMITE_NOVEDADES,
 ): Promise<NovedadReciente[]> {
   const filas = exigir<Fila>(
-    await filtrar(
-      supabase
-        .from("panel_novedades_recientes")
-        .select(
-          "id, objetivo_id, objetivo_nombre, guardia_nombre, tipo_nombre, gravedad, texto, servidor_en, corregida",
-        ),
-      filtro,
-    )
+    await supabase
+      .from("panel_novedades_recientes")
+      .select(
+        "id, objetivo_id, objetivo_nombre, guardia_nombre, tipo_nombre, gravedad, texto, servidor_en, corregida",
+      )
+      .match(porObjetivo(filtro))
       .order("servidor_en", { ascending: false })
       .order("seq", { ascending: false })
       .limit(limite),
@@ -131,14 +123,12 @@ export async function escaneosInvalidosHoy(
   limite = LIMITE_ESCANEOS,
 ): Promise<EscaneoInvalido[]> {
   const filas = exigir<Fila>(
-    await filtrar(
-      supabase
-        .from("panel_escaneos_invalidos_hoy")
-        .select(
-          "id, objetivo_id, objetivo_nombre, guardia_nombre, punto_nombre, motivos, distancia_m, reloj_sospechoso, servidor_en",
-        ),
-      filtro,
-    )
+    await supabase
+      .from("panel_escaneos_invalidos_hoy")
+      .select(
+        "id, objetivo_id, objetivo_nombre, guardia_nombre, punto_nombre, motivos, distancia_m, reloj_sospechoso, servidor_en",
+      )
+      .match(porObjetivo(filtro))
       .order("servidor_en", { ascending: false })
       .order("seq", { ascending: false })
       .limit(limite),
@@ -154,6 +144,30 @@ export async function escaneosInvalidosHoy(
     relojSospechoso: f.reloj_sospechoso === true,
     servidorEn: texto(f.servidor_en),
   }));
+}
+
+/** Objetivos activos de la empresa (RLS), por nombre: las opciones del filtro del panel. */
+export async function objetivosParaFiltro(
+  supabase: SupabaseClient,
+): Promise<{ id: string; nombre: string }[]> {
+  const filas = exigir<Fila>(
+    await supabase
+      .from("objetivo")
+      .select("id, nombre")
+      .eq("activo", true)
+      .order("nombre", { ascending: true }),
+  );
+  return filas
+    .map((f) => ({ id: texto(f.id), nombre: texto(f.nombre) }))
+    .sort((a, b) =>
+      a.nombre.localeCompare(b.nombre, "es", { sensitivity: "base" }),
+    );
+}
+
+/** Zona horaria de la empresa del usuario (define "hoy"); Buenos Aires por defecto. */
+export async function tzDeEmpresa(supabase: SupabaseClient): Promise<string> {
+  const { data } = await supabase.from("empresa").select("tz").maybeSingle();
+  return typeof data?.tz === "string" ? data.tz : TZ_POR_DEFECTO;
 }
 
 export async function obtenerPanel(

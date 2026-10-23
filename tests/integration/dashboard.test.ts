@@ -6,11 +6,13 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
   escaneosInvalidosHoy,
   guardiasEnTurno,
+  objetivosParaFiltro,
   LIMITE_ESCANEOS,
   LIMITE_NOVEDADES,
   novedadesRecientes,
   obtenerPanel,
   rondasDeHoy,
+  tzDeEmpresa,
 } from "@/features/dashboard/application/consultas";
 
 import {
@@ -36,6 +38,7 @@ const OBJ_VACIO = "bbbbbbbb-0000-0000-0000-0000000009e3"; // X, sin datos
 const OBJ_Y = "bbbbbbbb-0000-0000-0000-0000000009e4"; // Y
 const OBJ_MUCHAS = "bbbbbbbb-0000-0000-0000-0000000009e9"; // X, mas filas que el limite
 const PM1 = "dddddddd-0000-0000-0000-0000000009e9";
+const OBJ_INACTIVO = "bbbbbbbb-0000-0000-0000-0000000009ea"; // X, dado de baja
 const PLAN_A1 = "cccccccc-0000-0000-0000-0000000009e1";
 const PLAN_A2 = "cccccccc-0000-0000-0000-0000000009e2";
 const PLAN_A3 = "cccccccc-0000-0000-0000-0000000009e3";
@@ -65,7 +68,7 @@ const NOV_CORRECCION = "a1000000-0000-0000-0000-0000000009e5";
 const NOV_B = "a1000000-0000-0000-0000-0000000009e6";
 const NOV_Y = "a1000000-0000-0000-0000-0000000009e7";
 
-const OBJETIVOS_X = [OBJ_A, OBJ_B, OBJ_VACIO, OBJ_MUCHAS];
+const OBJETIVOS_X = [OBJ_A, OBJ_B, OBJ_VACIO, OBJ_MUCHAS, OBJ_INACTIVO];
 const TODOS = [...OBJETIVOS_X, OBJ_Y];
 const lista = (ids: string[]) => ids.map((i) => `'${i}'`).join(",");
 
@@ -220,13 +223,29 @@ beforeAll(async () => {
   guardia2 = await crearGuardia("Dash Guardia Dos");
   guardia3 = await crearGuardia("Dash Guardia Tres");
 
-  await servicio.from("objetivo").insert([
-    { id: OBJ_A, empresa_id: EMPRESA_X, nombre: "D9 Planta A" },
-    { id: OBJ_B, empresa_id: EMPRESA_X, nombre: "D9 Planta B" },
-    { id: OBJ_VACIO, empresa_id: EMPRESA_X, nombre: "D9 Vacio" },
-    { id: OBJ_Y, empresa_id: EMPRESA_Y, nombre: "D9 Sucursal Y" },
-    { id: OBJ_MUCHAS, empresa_id: EMPRESA_X, nombre: "D9 Muchas" },
-  ]);
+  // (todas las filas con las mismas claves: PostgREST pone NULL, no DEFAULT, a las que faltan)
+  const objetivo = (
+    id: string,
+    empresa_id: string,
+    nombre: string,
+    activo = true,
+  ) => ({
+    id,
+    empresa_id,
+    nombre,
+    activo,
+  });
+  const o = await servicio
+    .from("objetivo")
+    .insert([
+      objetivo(OBJ_A, EMPRESA_X, "D9 Planta A"),
+      objetivo(OBJ_B, EMPRESA_X, "D9 Planta B"),
+      objetivo(OBJ_VACIO, EMPRESA_X, "D9 Vacio"),
+      objetivo(OBJ_Y, EMPRESA_Y, "D9 Sucursal Y"),
+      objetivo(OBJ_MUCHAS, EMPRESA_X, "D9 Muchas"),
+      objetivo(OBJ_INACTIVO, EMPRESA_X, "D9 Inactivo", false),
+    ]);
+  expect(o.error).toBeNull();
   await servicio.from("asignacion_objetivo").insert([
     {
       guardia_id: USUARIOS.guardia_x.id,
@@ -996,5 +1015,38 @@ describe("aislamiento por empresa y por rol (R7.3, R1.3)", () => {
       );
       expect(opciones, v).toContain("security_invoker=true");
     }
+  });
+});
+
+describe("opciones del filtro: objetivos activos de la empresa", () => {
+  it("lista solo los objetivos activos de la empresa, por nombre", async () => {
+    const r = await objetivosParaFiltro(supervisorX);
+    const mios = r.filter((o) => TODOS.includes(o.id));
+    expect(mios.map((o) => o.nombre)).toEqual([
+      "D9 Muchas",
+      "D9 Planta A",
+      "D9 Planta B",
+      "D9 Vacio",
+    ]);
+    expect(r.map((o) => o.id)).not.toContain(OBJ_Y);
+    expect(r.map((o) => o.id)).not.toContain(OBJ_INACTIVO);
+    const nombres = r.map((o) => o.nombre);
+    expect(nombres).toEqual(
+      [...nombres].sort((a, b) =>
+        a.localeCompare(b, "es", { sensitivity: "base" }),
+      ),
+    );
+  });
+
+  it("el supervisor de Y no recibe objetivos de X", async () => {
+    const r = await objetivosParaFiltro(supervisorY);
+    expect(r.map((o) => o.id)).toContain(OBJ_Y);
+    for (const o of OBJETIVOS_X) expect(r.map((x) => x.id)).not.toContain(o);
+  });
+
+  it("tz de la empresa (por defecto Buenos Aires)", async () => {
+    expect(await tzDeEmpresa(supervisorX)).toBe(
+      "America/Argentina/Buenos_Aires",
+    );
   });
 });

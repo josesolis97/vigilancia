@@ -2,8 +2,10 @@ import { describe, expect, it } from "vitest";
 
 import {
   contarCriticas,
+  conteoConTope,
   contarRondas,
   esCritica,
+  ordenarRondasPorAtencion,
   PANEL_VACIO,
   panelVacio,
   parseObjetivoId,
@@ -178,6 +180,58 @@ describe("parseObjetivoId: filtro por objetivo desde la URL", () => {
     expect(parseObjetivoId([ID, "otro"])).toBe(ID);
     expect(parseObjetivoId(["otro", ID])).toBeNull();
     expect(parseObjetivoId([])).toBeNull();
+  });
+});
+
+describe("ordenarRondasPorAtencion: lo que requiere accion va primero", () => {
+  const en = (
+    estadoEfectivo: RondaHoy["estadoEfectivo"],
+    inicio: string,
+  ): RondaHoy => ({
+    ...ronda(estadoEfectivo),
+    programadaInicio: `2026-01-10T${inicio}:00.000Z`,
+  });
+
+  it("vencidas, incompletas, en curso, pendientes y completas, en ese orden", () => {
+    const r = [
+      en("completa", "08:00"),
+      en("pendiente", "09:00"),
+      en("en_curso", "10:00"),
+      en("incompleta", "11:00"),
+      en("vencida", "12:00"),
+    ];
+    expect(ordenarRondasPorAtencion(r).map((x) => x.estadoEfectivo)).toEqual([
+      "vencida",
+      "incompleta",
+      "en_curso",
+      "pendiente",
+      "completa",
+    ]);
+  });
+
+  it("dentro del mismo estado, por hora de inicio", () => {
+    const r = [en("vencida", "12:00"), en("vencida", "08:00")];
+    expect(
+      ordenarRondasPorAtencion(r).map((x) => x.programadaInicio.slice(11, 16)),
+    ).toEqual(["08:00", "12:00"]);
+  });
+
+  it("no modifica el arreglo original", () => {
+    const r = [en("completa", "08:00"), en("vencida", "09:00")];
+    const copia = [...r];
+    ordenarRondasPorAtencion(r);
+    expect(r).toEqual(copia);
+  });
+});
+
+describe("conteoConTope: la lista esta acotada, el conteo lo dice", () => {
+  it("menos que el tope es exacto", () => {
+    expect(conteoConTope(0, 15)).toBe("0");
+    expect(conteoConTope(14, 15)).toBe("14");
+  });
+  it("al tope o mas se marca con +", () => {
+    expect(conteoConTope(15, 15)).toBe("15+");
+    expect(conteoConTope(20, 15)).toBe("15+");
   });
 });
 
