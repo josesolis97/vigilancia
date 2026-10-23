@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
@@ -132,5 +132,77 @@ describe("EstadoSync (R6.6)", () => {
     expect(
       screen.queryByRole("button", { name: /descartar/i }),
     ).not.toBeInTheDocument();
+  });
+});
+
+describe("EstadoSync: confirmacion de que todo se sincronizo", () => {
+  function conEstado(items: ItemCola[], online = true) {
+    const estado: EstadoCola = {
+      ...ESTADO_VACIO,
+      items,
+      resumen: resumenCola(items),
+      online,
+    };
+    return (
+      <ContextoCola.Provider
+        value={{
+          cola: { sincronizar: vi.fn() } as unknown as ColaCliente,
+          estado,
+          cargada: true,
+          sesion: null,
+          inicio: null,
+        }}
+      >
+        <EstadoSync />
+      </ContextoCola.Provider>
+    );
+  }
+
+  it("al vaciarse la cola muestra 'Todo sincronizado' un momento y despues se oculta", async () => {
+    vi.useFakeTimers();
+    try {
+      const { rerender } = render(conEstado([escaneo("a")]));
+      expect(screen.getByRole("status")).toHaveTextContent("1 pendiente");
+      rerender(conEstado([]));
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(10);
+      });
+      expect(screen.getByRole("status")).toHaveTextContent("Todo sincronizado");
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(4100);
+      });
+      expect(screen.queryByRole("status")).not.toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("si nunca hubo nada pendiente no anuncia nada", async () => {
+    vi.useFakeTimers();
+    try {
+      render(conEstado([]));
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(100);
+      });
+      expect(screen.queryByRole("status")).not.toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("sin conexion no dice 'Todo sincronizado' aunque la cola se haya vaciado", async () => {
+    vi.useFakeTimers();
+    try {
+      const { rerender } = render(conEstado([escaneo("a")], false));
+      rerender(conEstado([], false));
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(100);
+      });
+      expect(screen.getByRole("status")).not.toHaveTextContent(
+        "Todo sincronizado",
+      );
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

@@ -557,6 +557,15 @@ describe("disparadores de sincronizacion (R6.3, R6.7)", () => {
     c.parar();
   });
 
+  it("un refresco motivado por otra pestana NO vuelve a avisar (evita el ping-pong)", async () => {
+    const c = await conCola();
+    const antes = c.mensajes.length;
+    c.canal.dispatchEvent(new MessageEvent("message", { data: "cambio" }));
+    await esperar();
+    expect(c.mensajes.length).toBe(antes);
+    c.parar();
+  });
+
   it("cada cambio local se avisa a las otras pestanas", async () => {
     const c = await armar({ enLinea: false });
     await c.cola.encolarEscaneo(esc);
