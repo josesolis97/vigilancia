@@ -8,10 +8,10 @@ export function nombreArchivoReporte(
 ): string {
   const slug = objetivo
     .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "")
+    .replace(/\p{M}/gu, "")
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
+    .replace(/^-+/, "")
     .slice(0, MAX_SLUG)
     .replace(/-+$/g, "");
   return `reporte-${slug || "objetivo"}-${desde}_${hasta}.pdf`;

@@ -103,6 +103,32 @@ describe("autorizacion (R8.3, R8.5)", () => {
     });
   });
 
+  it("un uuid con basura delante o detras no es un objetivo", async () => {
+    for (const id of [
+      `x${OBJETIVO}`,
+      `${OBJETIVO}/extra`,
+      `${OBJETIVO}
+`,
+    ]) {
+      const d = deps("supervisor");
+      const r = await pedir(d, "desde=2026-10-01&hasta=2026-10-07", id);
+      expect(r.status).toBe(404);
+      expect(d.cargar).not.toHaveBeenCalled();
+    }
+  });
+
+  it("los errores tampoco se cachean", async () => {
+    for (const d of [
+      deps(null),
+      deps("guardia"),
+      deps("supervisor", { cargar: vi.fn(async () => null) }),
+    ]) {
+      expect((await pedir(d)).headers.get("cache-control")).toBe("no-store");
+    }
+    const mala = await pedir(deps("supervisor"), "desde=x&hasta=y");
+    expect(mala.headers.get("cache-control")).toBe("no-store");
+  });
+
   it("un id que no es uuid: 404 sin consultar", async () => {
     const d = deps("supervisor");
     const r = await pedir(d, "desde=2026-10-01&hasta=2026-10-07", "../etc");
