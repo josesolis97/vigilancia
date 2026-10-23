@@ -285,6 +285,55 @@ describe("corregir_fichaje con motivo (R3.6)", () => {
     expect(await filasDe(USUARIOS.guardia_x.id)).toHaveLength(1);
   });
 
+  it("un p_id que ya pertenece a otro fichaje no se reutiliza", async () => {
+    const original = await conIngreso();
+    const egreso = await fichar(guardiaX, args("egreso"));
+    expect(egreso.error).toBeNull();
+    // El egreso no es una correccion de 'original': no puede devolverse como si lo fuera.
+    const r = await corregir(supervisorX, original, { p_id: egreso.data.id });
+    expect(r.error).not.toBeNull();
+    expect(await filasDe(USUARIOS.guardia_x.id)).toHaveLength(2);
+  });
+
+  it("la base impone el motivo y la cadena lineal aun fuera del RPC", async () => {
+    const original = await conIngreso();
+    const base = {
+      empresa_id: EMPRESA_X,
+      guardia_id: USUARIOS.guardia_x.id,
+      objetivo_id: OBJ,
+      tipo: "ingreso",
+      dispositivo_en: hace(100),
+      lat: AQUI.p_lat,
+      lng: AQUI.p_lng,
+      precision_m: 5,
+      registrado_por: USUARIOS.supervisor_x.id,
+    };
+    const sinMotivo = await servicio
+      .from("fichaje")
+      .insert({ ...base, id: randomUUID(), corrige_a: original });
+    expect(sinMotivo.error?.code).toBe("23514");
+    const motivoEnRaiz = await servicio.from("fichaje").insert({
+      ...base,
+      id: randomUUID(),
+      motivo_correccion: "no corresponde",
+    });
+    expect(motivoEnRaiz.error?.code).toBe("23514");
+    const ok = await servicio.from("fichaje").insert({
+      ...base,
+      id: randomUUID(),
+      corrige_a: original,
+      motivo_correccion: "valida",
+    });
+    expect(ok.error).toBeNull();
+    const doble = await servicio.from("fichaje").insert({
+      ...base,
+      id: randomUUID(),
+      corrige_a: original,
+      motivo_correccion: "segunda sobre el mismo",
+    });
+    expect(doble.error?.code).toBe("23505");
+  });
+
   it("los hechos siguen siendo inmutables", async () => {
     const original = await conIngreso();
     const r = await servicio
@@ -335,6 +384,17 @@ describe("el turno abierto respeta las correcciones", () => {
     expect(
       (await guardiaX.from("turno_abierto").select("*")).data,
     ).toHaveLength(0);
+  });
+
+  it("el desde del turno abierto corregido es el instante corregido", async () => {
+    const ing = args("ingreso", { p_dispositivo_en: hace(240) });
+    await fichar(guardiaX, ing);
+    const corregido = hace(200);
+    await corregir(supervisorX, ing.p_id, { p_dispositivo_en: corregido });
+    const turno = await guardiaX.from("turno_abierto").select("desde");
+    expect(new Date(turno.data![0].desde).getTime()).toBe(
+      new Date(corregido).getTime(),
+    );
   });
 
   it("corregir un ingreso viejo no abre un turno: el estado lo define el ultimo fichaje original", async () => {
