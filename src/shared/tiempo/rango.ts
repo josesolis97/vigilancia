@@ -28,12 +28,8 @@ function fechaUtcMs(fecha: string): number | null {
   if (!m) return null;
   const [y, mes, d] = [Number(m[1]), Number(m[2]), Number(m[3])];
   const ms = Date.UTC(y, mes - 1, d);
-  const f = new Date(ms);
-  const existe =
-    f.getUTCFullYear() === y &&
-    f.getUTCMonth() === mes - 1 &&
-    f.getUTCDate() === d;
-  return existe ? ms : null;
+  // Si el calendario "desborda" (30 de febrero, mes 13), la fecha reconstruida difiere.
+  return aFecha(ms) === fecha ? ms : null;
 }
 
 const aFecha = (ms: number) => new Date(ms).toISOString().slice(0, 10);
@@ -74,7 +70,7 @@ export function validarRango(
       mensaje: "La fecha «desde» no puede ser posterior a «hasta».",
     };
   }
-  const dias = Math.round((h - d) / MS_DIA) + 1;
+  const dias = (h - d) / MS_DIA + 1; // medianoches UTC: division exacta
   if (dias > maxDias) {
     return {
       ok: false,
@@ -97,7 +93,7 @@ const partesDe = (ms: number, tz: string) => {
     second: "2-digit",
   }).formatToParts(new Date(ms));
   const n = (tipo: string) =>
-    Number(partes.find((p) => p.type === tipo)?.value ?? Number.NaN);
+    Number(partes.find((p) => p.type === tipo)!.value);
   return {
     anio: n("year"),
     mes: n("month"),

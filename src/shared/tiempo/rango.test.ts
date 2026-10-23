@@ -105,6 +105,11 @@ describe("validarRango (R8.3)", () => {
 });
 
 describe("sumarDias", () => {
+  it("rechaza una fecha invalida en vez de inventar otra", () => {
+    expect(() => sumarDias("garbage", 1)).toThrow();
+    expect(() => sumarDias("2026-02-30", 1)).toThrow();
+  });
+
   it("suma y resta dias de calendario", () => {
     expect(sumarDias("2026-10-23", 1)).toBe("2026-10-24");
     expect(sumarDias("2026-10-31", 1)).toBe("2026-11-01");
@@ -126,6 +131,10 @@ describe("diaLocal: dia calendario en la zona de la empresa (R8.1)", () => {
   it("el limite exacto 03:00 UTC es la medianoche local", () => {
     expect(diaLocal("2026-10-24T03:00:00Z")).toBe("2026-10-24");
     expect(diaLocal("2026-10-24T02:59:59Z")).toBe("2026-10-23");
+  });
+
+  it("completa con cero el mes y el dia de un digito", () => {
+    expect(diaLocal("2026-09-05T12:00:00Z")).toBe("2026-09-05");
   });
 
   it("usa la zona indicada", () => {
@@ -171,6 +180,25 @@ describe("limitesUtc: rango local -> intervalo UTC semiabierto", () => {
       inicio: "2026-03-08T05:00:00.000Z",
       fin: "2026-03-09T04:00:00.000Z",
     });
+  });
+
+  it("una transicion de horario cerca de la medianoche (Sydney) no corre el limite", () => {
+    // 2026-10-04 02:00 AEST pasa a 03:00 AEDT: la medianoche del 4 aun es +10, la del 5 ya es +11.
+    expect(limitesUtc("2026-10-04", "2026-10-04", "Australia/Sydney")).toEqual({
+      inicio: "2026-10-03T14:00:00.000Z",
+      fin: "2026-10-04T13:00:00.000Z",
+    });
+  });
+
+  it("una zona con desfasaje de media hora (Kolkata, +05:30)", () => {
+    expect(limitesUtc("2026-10-23", "2026-10-23", "Asia/Kolkata")).toEqual({
+      inicio: "2026-10-22T18:30:00.000Z",
+      fin: "2026-10-23T18:30:00.000Z",
+    });
+  });
+
+  it("rechaza fechas invalidas", () => {
+    expect(() => limitesUtc("2026-02-30", "2026-03-01")).toThrow();
   });
 
   it("con zona UTC los limites son medianoche UTC", () => {
