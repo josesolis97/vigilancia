@@ -42,11 +42,21 @@ type Props = {
   enviar: (datos: DatosFichaje) => Promise<ResultadoEnvio>;
   /** Inyectable para tests; por defecto, geolocalizacion del navegador. */
   ubicacion?: UbicacionConGate;
-  /** Rondas de hoy del objetivo del turno; solo se muestran con turno abierto. */
-  rondas?: ReactNode;
+  /**
+   * Rondas de hoy del objetivo del turno; solo se muestran con turno abierto. Puede ser una
+   * funcion del turno actual (que cambia al fichar, tambien sin conexion).
+   */
+  rondas?: ReactNode | ((turno: Turno) => ReactNode);
   /** Acceso a novedades; solo se muestra con turno abierto. */
-  novedades?: ReactNode;
+  novedades?: ReactNode | ((turno: Turno) => ReactNode);
 };
+
+function resolver(
+  v: ReactNode | ((turno: Turno) => ReactNode),
+  turno: Turno,
+): ReactNode {
+  return typeof v === "function" ? v(turno) : v;
+}
 
 export function FichajeContainer(props: Props) {
   const [turno, setTurno] = useState(props.turnoInicial);
@@ -79,10 +89,12 @@ export function FichajeContainer(props: Props) {
         ? { objetivoId, desde: new Date().toISOString() }
         : null,
     );
+    const nombre = tipo === "ingreso" ? "Ingreso" : "Egreso";
     setEstado({
       fase: "exito",
-      mensaje:
-        tipo === "ingreso" ? "Ingreso registrado." : "Egreso registrado.",
+      mensaje: r.pendiente
+        ? `${nombre} guardado en el dispositivo. Se enviará cuando haya conexión.`
+        : `${nombre} registrado.`,
     });
   }
 
@@ -122,8 +134,8 @@ export function FichajeContainer(props: Props) {
       onFichar={fichar}
       onReintentar={fichar}
       onFicharIgual={(tipo) => pendiente && enviarPosicion(tipo, pendiente)}
-      rondas={turno ? props.rondas : null}
-      novedades={turno ? props.novedades : null}
+      rondas={turno ? resolver(props.rondas, turno) : null}
+      novedades={turno ? resolver(props.novedades, turno) : null}
     />
   );
 }

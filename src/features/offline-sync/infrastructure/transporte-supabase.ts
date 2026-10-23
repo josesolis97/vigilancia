@@ -112,7 +112,9 @@ async function enviarAdjunto(
 }
 
 /** Cada item de la cola -> su RPC (o Storage + RPC), con el resultado ya clasificado. */
-export function crearTransporteSupabase(cliente: ClienteTransporte): Transporte {
+export function crearTransporteSupabase(
+  cliente: ClienteTransporte,
+): Transporte {
   return async (item, ctx) => {
     switch (item.tipo) {
       case "fichaje":

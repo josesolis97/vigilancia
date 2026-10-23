@@ -32,7 +32,14 @@ export type ResultadoEscaneo =
       puntoNombre: string | null;
       radioM: number | null;
     }
-  | { ok: false; motivo: "ubicacion_requerida" | "no_autorizado" | "error" };
+  | { ok: false; motivo: "ubicacion_requerida" | "no_autorizado" | "error" }
+  /** Guardado en el dispositivo; el servidor lo valida al sincronizar (offline). */
+  | {
+      ok: false;
+      motivo: "encolado";
+      puntoControlId: string | null;
+      puntoNombre: string | null;
+    };
 
 export type LecturaEscaneo =
   | { estado: "ok"; posicion: Posicion }

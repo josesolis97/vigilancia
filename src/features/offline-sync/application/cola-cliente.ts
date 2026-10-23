@@ -36,10 +36,7 @@ export type Desenlace =
 
 type Canal = {
   postMessage(mensaje: unknown): void;
-  addEventListener(
-    tipo: "message",
-    fn: (e: { data: unknown }) => void,
-  ): void;
+  addEventListener(tipo: "message", fn: (e: { data: unknown }) => void): void;
   close(): void;
 };
 
@@ -290,13 +287,11 @@ export function crearColaCliente(p: {
             precisionM: datos.posicion?.precisionM ?? null,
           },
         },
-        ...fotos.map(
-          (): NuevaOperacion => ({
-            tipo: "adjunto",
-            dispositivoEn,
-            payload: { novedadId, empresaId: datos.empresaId },
-          }),
-        ),
+        ...fotos.map((): NuevaOperacion => ({
+          tipo: "adjunto",
+          dispositivoEn,
+          payload: { novedadId, empresaId: datos.empresaId },
+        })),
       ];
       const blobs = Object.fromEntries(fotos.map((f, i) => [i + 1, f]));
       const [novedad, ...adjuntos] = await p.almacen.encolarLote(ops, blobs);

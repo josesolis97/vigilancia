@@ -40,13 +40,29 @@ const INICIO: InicioOffline = {
   turno: { objetivoId: "o1", desde: "2026-01-10T08:00:00.000Z" },
   precisionMaxM: 50,
   rondasPorObjetivo: {
-    o1: { objetivoNombre: "Planta", tz: "America/Argentina/Buenos_Aires", rondas: [ronda("r1"), ronda("r2")] },
+    o1: {
+      objetivoNombre: "Planta",
+      tz: "America/Argentina/Buenos_Aires",
+      rondas: [ronda("r1"), ronda("r2")],
+    },
   },
   tiposNovedad: [
-    { id: "t1", nombre: "Sin novedad", gravedad: "info", requiere_foto: false, activo: true },
+    {
+      id: "t1",
+      nombre: "Sin novedad",
+      gravedad: "info",
+      requiere_foto: false,
+      activo: true,
+    },
   ],
   puntos: [
-    { id: "p1", nombre: "Porton", qrToken: "tok-1", objetivoId: "o1", radioM: 30 },
+    {
+      id: "p1",
+      nombre: "Porton",
+      qrToken: "tok-1",
+      objetivoId: "o1",
+      radioM: 30,
+    },
   ],
 };
 
@@ -89,7 +105,9 @@ describe("cache offline del guardia", () => {
 describe("rondaDeCache", () => {
   it("encuentra una ronda por id en cualquier objetivo", () => {
     expect(rondaDeCache(INICIO, "r2")?.ronda.id).toBe("r2");
-    expect(rondaDeCache(INICIO, "r2")?.tz).toBe("America/Argentina/Buenos_Aires");
+    expect(rondaDeCache(INICIO, "r2")?.tz).toBe(
+      "America/Argentina/Buenos_Aires",
+    );
     expect(rondaDeCache(INICIO, "nada")).toBeUndefined();
   });
 });

@@ -24,7 +24,9 @@ export type MotivoEnvio =
   | "no_autorizado"
   | "error";
 
-export type ResultadoEnvio = { ok: true } | { ok: false; motivo: MotivoEnvio };
+/** `pendiente`: guardado en el dispositivo, todavia sin ack del servidor (offline). */
+export type ResultadoEnvio =
+  { ok: true; pendiente?: boolean } | { ok: false; motivo: MotivoEnvio };
 
 export type LecturaFichaje =
   | { estado: "ok"; posicion: Posicion }

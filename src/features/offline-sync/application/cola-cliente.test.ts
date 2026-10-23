@@ -428,9 +428,7 @@ describe("descartar y reintentar (errores visibles)", () => {
     let modo: "falla" | "ok" = "falla";
     const { cola } = await armar({
       transporte: async () =>
-        modo === "falla"
-          ? { ok: false, clase: "permanente", motivo: "x" }
-          : OK,
+        modo === "falla" ? { ok: false, clase: "permanente", motivo: "x" } : OK,
     });
     await cola.encolarFichaje(fich);
     await cola.sincronizar();

@@ -132,4 +132,37 @@ describe("FichajeContainer (R3.4, R3.5)", () => {
       screen.getByRole("button", { name: /fichar ingreso/i }),
     ).toBeInTheDocument();
   });
+
+  it("un fichaje guardado sin conexion lo dice y igual cambia el turno local", async () => {
+    const enviar = vi.fn<Enviar>(async () => ({ ok: true, pendiente: true }));
+    montar({ lecturas: [buena], enviar });
+    await userEvent.click(
+      screen.getByRole("button", { name: /fichar ingreso/i }),
+    );
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      /guardado en el dispositivo.*conexión/i,
+    );
+    expect(
+      screen.getByRole("button", { name: /fichar egreso/i }),
+    ).toBeInTheDocument();
+  });
+
+  it("las rondas pueden depender del turno actual y aparecen al fichar el ingreso", async () => {
+    const cola = [buena];
+    render(
+      <FichajeContainer
+        objetivos={OBJETIVOS}
+        turnoInicial={null}
+        precisionMaxM={50}
+        ubicacion={{ paraFichaje: async () => cola.shift()!, enTurno: vi.fn() }}
+        enviar={async () => ({ ok: true })}
+        rondas={(t) => <p>Rondas de {t.objetivoId}</p>}
+      />,
+    );
+    expect(screen.queryByText(/rondas de o1/i)).toBeNull();
+    await userEvent.click(
+      screen.getByRole("button", { name: /fichar ingreso/i }),
+    );
+    expect(await screen.findByText("Rondas de o1")).toBeInTheDocument();
+  });
 });
