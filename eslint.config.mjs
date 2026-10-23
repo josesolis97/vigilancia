@@ -14,6 +14,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Service worker generado por scripts/construir-sw.mts.
+    "public/sw.js",
   ]),
 ]);
 
