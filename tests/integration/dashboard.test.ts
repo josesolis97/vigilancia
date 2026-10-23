@@ -6,6 +6,8 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
   escaneosInvalidosHoy,
   guardiasEnTurno,
+  LIMITE_ESCANEOS,
+  LIMITE_NOVEDADES,
   novedadesRecientes,
   obtenerPanel,
   rondasDeHoy,
@@ -32,6 +34,8 @@ const OBJ_A = "bbbbbbbb-0000-0000-0000-0000000009e1"; // X
 const OBJ_B = "bbbbbbbb-0000-0000-0000-0000000009e2"; // X
 const OBJ_VACIO = "bbbbbbbb-0000-0000-0000-0000000009e3"; // X, sin datos
 const OBJ_Y = "bbbbbbbb-0000-0000-0000-0000000009e4"; // Y
+const OBJ_MUCHAS = "bbbbbbbb-0000-0000-0000-0000000009e9"; // X, mas filas que el limite
+const PM1 = "dddddddd-0000-0000-0000-0000000009e9";
 const PLAN_A1 = "cccccccc-0000-0000-0000-0000000009e1";
 const PLAN_A2 = "cccccccc-0000-0000-0000-0000000009e2";
 const PLAN_A3 = "cccccccc-0000-0000-0000-0000000009e3";
@@ -61,7 +65,7 @@ const NOV_CORRECCION = "a1000000-0000-0000-0000-0000000009e5";
 const NOV_B = "a1000000-0000-0000-0000-0000000009e6";
 const NOV_Y = "a1000000-0000-0000-0000-0000000009e7";
 
-const OBJETIVOS_X = [OBJ_A, OBJ_B, OBJ_VACIO];
+const OBJETIVOS_X = [OBJ_A, OBJ_B, OBJ_VACIO, OBJ_MUCHAS];
 const TODOS = [...OBJETIVOS_X, OBJ_Y];
 const lista = (ids: string[]) => ids.map((i) => `'${i}'`).join(",");
 
@@ -221,6 +225,7 @@ beforeAll(async () => {
     { id: OBJ_B, empresa_id: EMPRESA_X, nombre: "D9 Planta B" },
     { id: OBJ_VACIO, empresa_id: EMPRESA_X, nombre: "D9 Vacio" },
     { id: OBJ_Y, empresa_id: EMPRESA_Y, nombre: "D9 Sucursal Y" },
+    { id: OBJ_MUCHAS, empresa_id: EMPRESA_X, nombre: "D9 Muchas" },
   ]);
   await servicio.from("asignacion_objetivo").insert([
     {
@@ -252,6 +257,7 @@ beforeAll(async () => {
       pt(PA2, OBJ_A, EMPRESA_X),
       pt(PB1, OBJ_B, EMPRESA_X),
       pt(PY1, OBJ_Y, EMPRESA_Y),
+      pt(PM1, OBJ_MUCHAS, EMPRESA_X),
     ]);
   const plan = (id: string, obj: string, emp: string, nombre: string) => ({
     id,
@@ -443,17 +449,15 @@ beforeAll(async () => {
 
   // Fichajes: g1 (guardia_x) e g2 en turno; g3 con ingreso y luego egreso (no esta en turno);
   // guardia_y en turno en la empresa Y.
-  const f = await servicio
-    .from("fichaje")
-    .insert([
-      fichaje(USUARIOS.guardia_x.id, OBJ_A, "ingreso", 120, {
-        fuera_de_zona: true,
-      }),
-      fichaje(guardia2, OBJ_B, "ingreso", 60, { precision_baja: true }),
-      fichaje(guardia3, OBJ_A, "ingreso", 240),
-      fichaje(guardia3, OBJ_A, "egreso", 30),
-      fichaje(USUARIOS.guardia_y.id, OBJ_Y, "ingreso", 45, {}, EMPRESA_Y),
-    ]);
+  const f = await servicio.from("fichaje").insert([
+    fichaje(USUARIOS.guardia_x.id, OBJ_A, "ingreso", 120, {
+      fuera_de_zona: true,
+    }),
+    fichaje(guardia2, OBJ_B, "ingreso", 60, { precision_baja: true }),
+    fichaje(guardia3, OBJ_A, "ingreso", 240),
+    fichaje(guardia3, OBJ_A, "egreso", 30),
+    fichaje(USUARIOS.guardia_y.id, OBJ_Y, "ingreso", 45, {}, EMPRESA_Y),
+  ]);
   expect(f.error).toBeNull();
 
   await servicio.from("tipo_novedad").insert([
@@ -560,6 +564,35 @@ beforeAll(async () => {
     ),
   ]);
   expect(e.error).toBeNull();
+
+  // Un objetivo con mas filas que el limite del panel (15): 17 novedades y 17 invalidos.
+  const g1m = USUARIOS.guardia_x.id;
+  const muchas = await servicio
+    .from("novedad")
+    .insert(
+      Array.from({ length: 17 }, (_, i) =>
+        novedad(
+          randomUUID(),
+          OBJ_MUCHAS,
+          TIPO_X,
+          "info",
+          `Masiva ${String(i).padStart(2, "0")}`,
+          100 - i,
+          g1m,
+        ),
+      ),
+    );
+  expect(muchas.error).toBeNull();
+  const muchosEsc = await servicio.from("escaneo").insert(
+    Array.from({ length: 17 }, (_, i) =>
+      escaneo(g1m, {
+        punto_control_id: PM1,
+        qr_token_leido: `tok-d9-m${i}`,
+        servidor_en: new Date(Date.now() - i * 1000).toISOString(),
+      }),
+    ),
+  );
+  expect(muchosEsc.error).toBeNull();
   // El escaneo "de ayer" debe serlo en hora local (36 h atras siempre lo es).
   // Progreso: un punto valido en la ronda pendiente (puntos_ok = 1).
 });
@@ -756,7 +789,9 @@ describe("escaneos invalidos del dia (R7.1)", () => {
     const r = await escaneosInvalidosHoy(supervisorX, {}, 50);
     const tokens = r.map((e) => e.motivos.join(",") + "|" + (e.punto ?? ""));
     const mios = r.filter(
-      (e) => e.objetivoId === null || TODOS.includes(e.objetivoId),
+      (e) =>
+        e.objetivoId === null ||
+        (TODOS.includes(e.objetivoId) && e.objetivoId !== OBJ_MUCHAS),
     );
     expect(mios.length).toBe(3); // fuera_de_radio (A), sin_turno (B), token desconocido (sin objetivo)
     expect(tokens.join(" ")).not.toContain("tok-d9-ayer");
@@ -828,6 +863,46 @@ describe("escaneos invalidos del dia (R7.1)", () => {
 });
 
 describe("obtenerPanel: todo junto con estados vacios explicitos", () => {
+  it("por defecto acota novedades y escaneos invalidos a 15, las mas nuevas primero", async () => {
+    const p = await obtenerPanel(supervisorX, { objetivoId: OBJ_MUCHAS });
+    expect(p.novedades).toHaveLength(LIMITE_NOVEDADES);
+    expect(p.novedades[0].texto).toBe("Masiva 16");
+    expect(p.novedades.at(-1)?.texto).toBe("Masiva 02");
+    expect(p.escaneosInvalidos).toHaveLength(LIMITE_ESCANEOS);
+    expect(p.escaneosInvalidos[0].relojSospechoso).toBe(false);
+    const ts = p.escaneosInvalidos.map((e) => new Date(e.servidorEn).getTime());
+    expect(ts).toEqual([...ts].sort((a, b) => b - a));
+    expect(LIMITE_NOVEDADES).toBe(15);
+    expect(LIMITE_ESCANEOS).toBe(15);
+  });
+
+  it("el limite explicito de escaneos invalidos se respeta", async () => {
+    const r = await escaneosInvalidosHoy(
+      supervisorX,
+      { objetivoId: OBJ_MUCHAS },
+      3,
+    );
+    expect(r).toHaveLength(3);
+  });
+
+  it("guardias en turno van del ingreso mas antiguo al mas reciente", async () => {
+    const r = soloMios(await guardiasEnTurno(supervisorX, {}));
+    expect(r.map((g) => g.guardiaId)).toEqual([
+      USUARIOS.guardia_x.id,
+      guardia2,
+    ]);
+  });
+
+  it("una consulta que la base rechaza (sin sesion) falla con error, no devuelve vacio", async () => {
+    const anon = createClient(API_URL, API_ANON_KEY, {
+      auth: { persistSession: false, autoRefreshToken: false },
+    });
+    await expect(guardiasEnTurno(anon, {})).rejects.toThrow();
+    await expect(rondasDeHoy(anon, {})).rejects.toThrow();
+    await expect(novedadesRecientes(anon, {})).rejects.toThrow();
+    await expect(escaneosInvalidosHoy(anon, {})).rejects.toThrow();
+  });
+
   it("un objetivo sin datos da cuatro listas vacias (no error)", async () => {
     expect(await obtenerPanel(supervisorX, { objetivoId: OBJ_VACIO })).toEqual({
       enTurno: [],
