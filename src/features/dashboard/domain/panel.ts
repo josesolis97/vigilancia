@@ -1,4 +1,6 @@
 import type { Gravedad } from "@/features/novedades/domain/tipo-novedad";
+import { etiquetaMotivo } from "@/features/rondas/domain/motivos";
+import type { MotivoInvalido } from "@/features/rondas/domain/validar-escaneo";
 
 /**
  * Dominio del dashboard del supervisor (R7.x). Solo hechos de fichaje, escaneo y novedad:
@@ -109,4 +111,22 @@ export function panelVacio(d: DatosPanel): boolean {
 /** Texto "2 de 3 puntos" del avance de una ronda. */
 export function progresoRonda(r: Pick<RondaHoy, "puntosOk" | "puntosTotal">) {
   return `${r.puntosOk} de ${r.puntosTotal}`;
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * Filtro por objetivo tal como llega en la URL (?objetivo=<uuid>): solo un UUID pasa a la
+ * consulta; vacio, "todos" o cualquier otra cosa = sin filtro.
+ */
+export function parseObjetivoId(
+  valor: string | string[] | undefined,
+): string | null {
+  const v = Array.isArray(valor) ? valor[0] : valor;
+  return v !== undefined && UUID.test(v) ? v : null;
+}
+
+/** Motivo de un escaneo invalido para el panel; uno desconocido se muestra tal cual. */
+export function textoMotivoPanel(motivo: string): string {
+  return etiquetaMotivo(motivo as MotivoInvalido) ?? motivo;
 }

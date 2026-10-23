@@ -6,7 +6,9 @@ import {
   esCritica,
   PANEL_VACIO,
   panelVacio,
+  parseObjetivoId,
   progresoRonda,
+  textoMotivoPanel,
   type NovedadReciente,
   type RondaHoy,
 } from "./panel";
@@ -148,5 +150,46 @@ describe("progresoRonda", () => {
   it("formatea 'N de M'", () => {
     expect(progresoRonda({ puntosOk: 2, puntosTotal: 3 })).toBe("2 de 3");
     expect(progresoRonda({ puntosOk: 0, puntosTotal: 0 })).toBe("0 de 0");
+  });
+});
+
+describe("parseObjetivoId: filtro por objetivo desde la URL", () => {
+  const ID = "bbbbbbbb-0000-4000-8000-0000000009e1";
+
+  it("acepta un UUID", () => {
+    expect(parseObjetivoId(ID)).toBe(ID);
+    expect(parseObjetivoId(ID.toUpperCase())).toBe(ID.toUpperCase());
+  });
+
+  it("sin valor, vacio o 'todos' no hay filtro", () => {
+    expect(parseObjetivoId(undefined)).toBeNull();
+    expect(parseObjetivoId("")).toBeNull();
+    expect(parseObjetivoId("todos")).toBeNull();
+  });
+
+  it("un valor que no es UUID se ignora (no llega a la consulta)", () => {
+    expect(parseObjetivoId("1; drop table objetivo")).toBeNull();
+    expect(parseObjetivoId(`${ID}x`)).toBeNull();
+    expect(parseObjetivoId(`x${ID}`)).toBeNull();
+    expect(parseObjetivoId("../../etc")).toBeNull();
+  });
+
+  it("con varios valores (?objetivo=a&objetivo=b) toma el primero valido", () => {
+    expect(parseObjetivoId([ID, "otro"])).toBe(ID);
+    expect(parseObjetivoId(["otro", ID])).toBeNull();
+    expect(parseObjetivoId([])).toBeNull();
+  });
+});
+
+describe("textoMotivoPanel", () => {
+  it("usa la etiqueta corta del panel para los motivos conocidos", () => {
+    expect(textoMotivoPanel("fuera_de_radio")).toBe(
+      "Fuera del radio del punto",
+    );
+    expect(textoMotivoPanel("sin_turno")).toBe("Sin turno abierto");
+  });
+
+  it("un motivo desconocido se muestra tal cual (no desaparece)", () => {
+    expect(textoMotivoPanel("motivo_nuevo")).toBe("motivo_nuevo");
   });
 });
