@@ -12,6 +12,12 @@ import {
 
 const aleatorio = (n: number) => new Uint8Array(randomBytes(n));
 
+/** Errores de un resultado que DEBE ser invalido (falla si resulta valido). */
+function erroresDe(r: ReturnType<typeof validarCambioDeClave>) {
+  if (r.ok) throw new Error("se esperaba un resultado invalido");
+  return r.errores;
+}
+
 describe("evaluarClave (reglas de fortaleza)", () => {
   it("acepta una clave fuerte", () => {
     expect(evaluarClave("Tr3s-Gatos-Azules")).toEqual({ ok: true });
@@ -62,7 +68,7 @@ describe("validarCambioDeClave", () => {
 
   it("exige la clave actual", () => {
     const r = validarCambioDeClave({ ...buena, actual: "" });
-    expect(!r.ok && r.errores.actual).toBeDefined();
+    expect(erroresDe(r).actual).toBeDefined();
   });
 
   it("la nueva debe cumplir las reglas", () => {
@@ -71,12 +77,12 @@ describe("validarCambioDeClave", () => {
       nueva: "corta",
       confirmacion: "corta",
     });
-    expect(!r.ok && r.errores.nueva).toBeDefined();
+    expect(erroresDe(r).nueva).toBeDefined();
   });
 
   it("la confirmacion debe coincidir", () => {
     const r = validarCambioDeClave({ ...buena, confirmacion: "otra" });
-    expect(!r.ok && r.errores.confirmacion).toBeDefined();
+    expect(erroresDe(r).confirmacion).toBeDefined();
   });
 
   it("la nueva no puede ser igual a la actual", () => {
@@ -85,7 +91,12 @@ describe("validarCambioDeClave", () => {
       nueva: "Nueva-Clave-9753",
       confirmacion: "Nueva-Clave-9753",
     });
-    expect(!r.ok && r.errores.nueva).toMatch(/distinta/);
+    expect(erroresDe(r).nueva).toMatch(/distinta/);
+  });
+
+  it("no recorta espacios de la clave actual", () => {
+    const r = validarCambioDeClave({ ...buena, actual: " Temporal-2468 " });
+    expect(r.ok && r.valor.actual).toBe(" Temporal-2468 ");
   });
 
   it("no recorta espacios de las claves", () => {
@@ -101,7 +112,8 @@ describe("validarCambioDeClave", () => {
 describe("generarClaveTemporal", () => {
   it("tiene el largo configurado y solo caracteres del alfabeto", () => {
     const c = generarClaveTemporal(aleatorio);
-    expect(c).toHaveLength(LARGO_CLAVE_TEMPORAL);
+    expect(c).toHaveLength(16);
+    expect(LARGO_CLAVE_TEMPORAL).toBe(16);
     for (const ch of c) expect(ALFABETO_CLAVE).toContain(ch);
   });
 
@@ -122,18 +134,34 @@ describe("generarClaveTemporal", () => {
     expect(set.size).toBe(50);
   });
 
-  it("descarta bytes sesgados (muestreo por rechazo): bytes altos no se usan", () => {
-    // 255 siempre se rechaza (255 >= limite). Despues entran bytes validos 0,1,2...
-    let llamadas = 0;
+  it("descarta los bytes que sesgarian el resultado (255 se rechaza)", () => {
+    // Cada lote de 16 bytes empieza con 255 (>= limite): hay que saltearlo y usar el 0 siguiente.
     const fuente = (n: number) => {
-      llamadas++;
       const out = new Uint8Array(n);
-      out.fill(llamadas === 1 ? 255 : 0);
+      out[0] = 255;
       return out;
     };
     const c = generarClaveTemporal(fuente);
-    expect(llamadas).toBeGreaterThan(1);
-    expect(c).toHaveLength(LARGO_CLAVE_TEMPORAL);
+    expect([...c].every((ch) => "Aa29".includes(ch))).toBe(true);
+  });
+
+  it("el limite del muestreo es exclusivo: un byte igual al limite tambien se rechaza", () => {
+    // 228 = 4 * 57 es el limite del alfabeto completo: se rechaza y se usa el 5 siguiente ('F').
+    const fuente = (n: number) => {
+      const out = new Uint8Array(n).fill(5);
+      out[0] = 228;
+      return out;
+    };
+    const c = generarClaveTemporal(fuente);
+    expect([...c].filter((ch) => ch === "F")).toHaveLength(13);
+  });
+
+  it("mezcla las posiciones: las clases garantizadas no quedan siempre al principio", () => {
+    const primeros = Array.from(
+      { length: 100 },
+      () => generarClaveTemporal(aleatorio)[0],
+    );
+    expect(primeros.every((ch) => /[A-Z]/.test(ch))).toBe(false);
   });
 
   it("garantiza una clase de cada tipo aun con una fuente degenerada", () => {

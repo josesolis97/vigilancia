@@ -27,6 +27,16 @@ describe("normalizarEmail", () => {
     "a@c..com",
     "a@c.com.",
     "a@-c.com",
+    "a@c.d",
+    "a@bb",
+    "a@b.com@c.com",
+    "a@c.c0m",
+    "a@c-.com",
+    ".a@c.com",
+    "a.@c.com",
+    "a..b@c.com",
+    "a@c.com b@c.com",
+    "a(b@c.com",
   ])("rechaza %j", (e) => {
     expect(normalizarEmail(e)).toBeNull();
   });
@@ -34,6 +44,7 @@ describe("normalizarEmail", () => {
   it("rechaza emails de mas de 254 caracteres", () => {
     expect(normalizarEmail(`${"a".repeat(250)}@x.co`)).toBeNull();
     expect(normalizarEmail(`${"a".repeat(60)}@x.co`)).not.toBeNull();
+    expect(normalizarEmail(`${"a".repeat(249)}@x.co`)).not.toBeNull(); // 254
   });
 
   it("acepta + y subdominios", () => {
@@ -105,6 +116,16 @@ describe("validarNuevoUsuario", () => {
     );
   });
 
+  it("un id invalido entre validos invalida todo; los UUID se normalizan a minusculas", () => {
+    const mezcla = validarNuevoUsuario({ ...base, objetivos: [OBJ_A, "x"] });
+    expect(mezcla.ok).toBe(false);
+    const mayus = validarNuevoUsuario({
+      ...base,
+      objetivos: [OBJ_A.toUpperCase()],
+    });
+    expect(mayus.ok && mayus.valor.objetivoIds).toEqual([OBJ_A]);
+  });
+
   it("rechaza ids de objetivo que no son UUID", () => {
     const r = validarNuevoUsuario({ ...base, objetivos: ["no-es-uuid"] });
     expect(r.ok).toBe(false);
@@ -148,6 +169,16 @@ describe("validarEdicionUsuario", () => {
     const r = validarEdicionUsuario({ nombre: "", rol: "dios", objetivos: [] });
     expect(r.ok).toBe(false);
     if (!r.ok) expect(Object.keys(r.errores).sort()).toEqual(["nombre", "rol"]);
+  });
+
+  it("rechaza ids de objetivo invalidos aunque nombre y rol esten bien", () => {
+    const r = validarEdicionUsuario({
+      nombre: "Juan",
+      rol: "guardia",
+      objetivos: ["no-es-uuid"],
+    });
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(Object.keys(r.errores)).toEqual(["objetivos"]);
   });
 
   it("al pasar a supervisor/admin los objetivos quedan vacios", () => {

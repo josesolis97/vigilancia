@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 
-import { createClient } from "@supabase/supabase-js";
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { evaluarClave } from "@/features/usuarios/domain/clave";
@@ -56,6 +56,63 @@ async function crearGuardiaComoAdmin(extra: { objetivos?: string[] } = {}) {
   return r;
 }
 
+type Fallas = { insertEn?: string; actualizarAuth?: boolean };
+const FALLA = { message: "falla simulada", code: "XX000" };
+
+/** service_role que falla a pedido (para probar la compensacion de pasos parciales). */
+function servicioConFallas(fallas: Fallas): SupabaseClient {
+  const atar = (obj: object, prop: string | symbol) => {
+    const v = Reflect.get(obj, prop) as unknown;
+    return typeof v === "function" ? v.bind(obj) : v;
+  };
+  return new Proxy(servicio, {
+    get(t, prop) {
+      if (prop === "from") {
+        return (tabla: string) => {
+          const q = t.from(tabla);
+          if (tabla !== fallas.insertEn) return q;
+          return new Proxy(q, {
+            get(qt, p) {
+              if (p === "insert") {
+                return () => Promise.resolve({ data: null, error: FALLA });
+              }
+              return atar(qt, p);
+            },
+          });
+        };
+      }
+      if (prop === "auth" && fallas.actualizarAuth) {
+        return {
+          admin: new Proxy(t.auth.admin, {
+            get(at, p) {
+              if (p === "updateUserById") {
+                return async () => ({ data: null, error: FALLA });
+              }
+              return atar(at, p);
+            },
+          }),
+        };
+      }
+      return atar(t, prop);
+    },
+  }) as SupabaseClient;
+}
+
+async function existeUsuarioAuth(email: string) {
+  const { data } = await servicio.auth.admin.listUsers({ perPage: 1000 });
+  return data.users.some((u) => u.email === email);
+}
+
+/** Quien llama y victima descartables: un bypass de autorizacion no debe tocar usuarios sembrados. */
+async function ctxTemporal(rol: "supervisor" | "guardia") {
+  const u = await crearUsuarioTemporal({ empresaId: EMPRESA_X, rol });
+  return { sesion: await clienteDe(u), servicio };
+}
+
+function victimaEnX() {
+  return crearUsuarioTemporal({ empresaId: EMPRESA_X, rol: "guardia" });
+}
+
 async function perfilDe(id: string) {
   const { data } = await servicio
     .from("perfil")
@@ -108,22 +165,22 @@ describe("autorizacion: solo un admin activo opera", () => {
     objetivos: [],
   });
 
-  it.each(["supervisor_x", "guardia_x"] as const)(
-    "%s no puede crear usuarios",
-    async (clave) => {
+  it.each(["supervisor", "guardia"] as const)(
+    "un %s no puede crear usuarios",
+    async (rol) => {
       const e = entrada();
-      const r = await crearUsuario(await ctx(clave), e);
+      const r = await crearUsuario(await ctxTemporal(rol), e);
       expect(r.ok).toBe(false);
       const { data } = await servicio.auth.admin.listUsers({ perPage: 1000 });
       expect(data.users.some((u) => u.email === e.email)).toBe(false);
     },
   );
 
-  it.each(["supervisor_x", "guardia_x"] as const)(
-    "%s no puede editar, desactivar ni restablecer",
-    async (clave) => {
-      const c = await ctx(clave);
-      const objetivo = USUARIOS.guardia_x.id;
+  it.each(["supervisor", "guardia"] as const)(
+    "un %s no puede editar, desactivar ni restablecer",
+    async (rol) => {
+      const c = await ctxTemporal(rol);
+      const objetivo = (await victimaEnX()).id;
       expect(
         (
           await editarUsuario(c, objetivo, {
@@ -169,6 +226,20 @@ describe("autorizacion: solo un admin activo opera", () => {
     const a = await crearUsuarioTemporal({ empresaId, rol: "admin" });
     const sesion = await clienteDe(a);
     await servicio.from("perfil").update({ rol: "supervisor" }).eq("id", a.id);
+    const r = await crearUsuario({ sesion, servicio }, entrada());
+    expect(r.ok).toBe(false);
+  });
+
+  it("un admin movido a otra empresa con un JWT vigente es rechazado", async () => {
+    const empresaA = await crearEmpresaTemporal();
+    const empresaB = await crearEmpresaTemporal();
+    await crearUsuarioTemporal({ empresaId: empresaA, rol: "admin" });
+    const a = await crearUsuarioTemporal({ empresaId: empresaA, rol: "admin" });
+    const sesion = await clienteDe(a);
+    await servicio
+      .from("perfil")
+      .update({ empresa_id: empresaB })
+      .eq("id", a.id);
     const r = await crearUsuario({ sesion, servicio }, entrada());
     expect(r.ok).toBe(false);
   });
@@ -306,6 +377,64 @@ describe("crearUsuario", () => {
   });
 });
 
+describe("pasos parciales: se compensan si algo falla", () => {
+  it("crear: si falla el perfil no queda el usuario de GoTrue", async () => {
+    const email = emailNuevo();
+    const sesion = await clientePorUsuario("admin_x");
+    const r = await crearUsuario(
+      { sesion, servicio: servicioConFallas({ insertEn: "perfil" }) },
+      { email, nombre: "Sin Perfil", rol: "guardia", objetivos: [] },
+    );
+    expect(r.ok).toBe(false);
+    expect(await existeUsuarioAuth(email)).toBe(false);
+  });
+
+  it("crear: si fallan las asignaciones no queda ni perfil ni usuario", async () => {
+    const email = emailNuevo();
+    const nombreUnico = `Sin Asignar ${randomUUID()}`;
+    const sesion = await clientePorUsuario("admin_x");
+    const r = await crearUsuario(
+      {
+        sesion,
+        servicio: servicioConFallas({ insertEn: "asignacion_objetivo" }),
+      },
+      { email, nombre: nombreUnico, rol: "guardia", objetivos: [OBJ_X1] },
+    );
+    expect(r.ok).toBe(false);
+    expect(await existeUsuarioAuth(email)).toBe(false);
+    const { count } = await servicio
+      .from("perfil")
+      .select("id", { count: "exact", head: true })
+      .eq("nombre", nombreUnico);
+    expect(count).toBe(0);
+  });
+
+  it("desactivar: si falla el ban en GoTrue el perfil vuelve a activo", async () => {
+    const g = await crearGuardiaComoAdmin();
+    const sesion = await clientePorUsuario("admin_x");
+    const r = await cambiarEstadoUsuario(
+      { sesion, servicio: servicioConFallas({ actualizarAuth: true }) },
+      g.id,
+      false,
+    );
+    expect(r.ok).toBe(false);
+    expect((await perfilDe(g.id))?.activo).toBe(true);
+  });
+
+  it("reactivar: si falla el desbaneo el perfil vuelve a inactivo", async () => {
+    const g = await crearGuardiaComoAdmin();
+    await cambiarEstadoUsuario(await ctx("admin_x"), g.id, false);
+    const sesion = await clientePorUsuario("admin_x");
+    const r = await cambiarEstadoUsuario(
+      { sesion, servicio: servicioConFallas({ actualizarAuth: true }) },
+      g.id,
+      true,
+    );
+    expect(r.ok).toBe(false);
+    expect((await perfilDe(g.id))?.activo).toBe(false);
+  });
+});
+
 describe("editarUsuario", () => {
   it("cambia nombre, rol y reemplaza las asignaciones (diff)", async () => {
     const g = await crearGuardiaComoAdmin({ objetivos: [OBJ_X1] });
@@ -348,7 +477,7 @@ describe("editarUsuario", () => {
 
   it("un admin de Y no puede tocar usuarios de X", async () => {
     const admin = await ctx("admin_y");
-    const objetivo = USUARIOS.guardia_x.id;
+    const objetivo = (await victimaEnX()).id;
     const antes = await perfilDe(objetivo);
     const r = await editarUsuario(admin, objetivo, {
       nombre: "Secuestrado",
@@ -370,14 +499,21 @@ describe("editarUsuario", () => {
     expect((await perfilDe(g.id))?.empresa_id).toBe(EMPRESA_X);
   });
 
-  it("un admin no puede degradarse a si mismo", async () => {
-    const r = await editarUsuario(await ctx("admin_x"), USUARIOS.admin_x.id, {
-      nombre: "Admin X",
-      rol: "supervisor",
-      objetivos: [],
-    });
+  it("un admin no puede degradarse a si mismo (aunque haya otro admin)", async () => {
+    const empresaId = await crearEmpresaTemporal();
+    const a = await crearUsuarioTemporal({ empresaId, rol: "admin" });
+    await crearUsuarioTemporal({ empresaId, rol: "admin" });
+    const r = await editarUsuario(
+      { sesion: await clienteDe(a), servicio },
+      a.id,
+      {
+        nombre: "Admin Uno",
+        rol: "supervisor",
+        objetivos: [],
+      },
+    );
     expect(r.ok).toBe(false);
-    expect((await perfilDe(USUARIOS.admin_x.id))?.rol).toBe("admin");
+    expect((await perfilDe(a.id))?.rol).toBe("admin");
   });
 
   it("un admin si puede editar su propio nombre manteniendo el rol", async () => {
@@ -443,6 +579,10 @@ describe("editarUsuario", () => {
       }),
     ]);
     expect([r1.ok, r2.ok].filter(Boolean)).toHaveLength(1);
+    const perdedor = r1.ok ? r2 : r1;
+    expect(!perdedor.ok && perdedor.mensaje).toMatch(
+      /al menos un administrador/,
+    );
     const { count } = await servicio
       .from("perfil")
       .select("id", { count: "exact", head: true })
@@ -491,27 +631,26 @@ describe("cambiarEstadoUsuario (desactivar / reactivar)", () => {
     expect(data?.claims.rol).toBe("guardia");
   });
 
-  it("un admin no puede desactivarse a si mismo", async () => {
+  it("un admin no puede desactivarse a si mismo (aunque haya otro admin)", async () => {
+    const empresaId = await crearEmpresaTemporal();
+    const a = await crearUsuarioTemporal({ empresaId, rol: "admin" });
+    await crearUsuarioTemporal({ empresaId, rol: "admin" });
     const r = await cambiarEstadoUsuario(
-      await ctx("admin_x"),
-      USUARIOS.admin_x.id,
+      { sesion: await clienteDe(a), servicio },
+      a.id,
       false,
     );
     expect(r.ok).toBe(false);
-    expect((await perfilDe(USUARIOS.admin_x.id))?.activo).toBe(true);
+    expect((await perfilDe(a.id))?.activo).toBe(true);
+    expect(await puedeIngresar(a.email, a.password)).toBe(true);
   });
 
   it("un admin de Y no puede desactivar a un usuario de X", async () => {
-    const r = await cambiarEstadoUsuario(
-      await ctx("admin_y"),
-      USUARIOS.guardia_x.id,
-      false,
-    );
+    const v = await victimaEnX();
+    const r = await cambiarEstadoUsuario(await ctx("admin_y"), v.id, false);
     expect(r.ok).toBe(false);
-    expect((await perfilDe(USUARIOS.guardia_x.id))?.activo).toBe(true);
-    expect(await puedeIngresar(USUARIOS.guardia_x.email, "password123")).toBe(
-      true,
-    );
+    expect((await perfilDe(v.id))?.activo).toBe(true);
+    expect(await puedeIngresar(v.email, v.password)).toBe(true);
   });
 
   it("usuario inexistente: no encontrado", async () => {
@@ -576,28 +715,22 @@ describe("restablecerClaveUsuario", () => {
   });
 
   it("un admin de Y no puede restablecer a un usuario de X", async () => {
-    const r = await restablecerClaveUsuario(
-      await ctx("admin_y"),
-      USUARIOS.guardia_x.id,
-    );
+    const v = await victimaEnX();
+    const r = await restablecerClaveUsuario(await ctx("admin_y"), v.id);
     expect(r.ok).toBe(false);
-    expect(await puedeIngresar(USUARIOS.guardia_x.email, "password123")).toBe(
-      true,
-    );
-    expect((await perfilDe(USUARIOS.guardia_x.id))?.debe_cambiar_clave).toBe(
-      false,
-    );
+    expect(await puedeIngresar(v.email, v.password)).toBe(true);
+    expect((await perfilDe(v.id))?.debe_cambiar_clave).toBe(false);
   });
 
   it("un admin no restablece su propia clave por esta via", async () => {
+    const empresaId = await crearEmpresaTemporal();
+    const a = await crearUsuarioTemporal({ empresaId, rol: "admin" });
     const r = await restablecerClaveUsuario(
-      await ctx("admin_x"),
-      USUARIOS.admin_x.id,
+      { sesion: await clienteDe(a), servicio },
+      a.id,
     );
     expect(r.ok).toBe(false);
-    expect(await puedeIngresar(USUARIOS.admin_x.email, "password123")).toBe(
-      true,
-    );
+    expect(await puedeIngresar(a.email, a.password)).toBe(true);
   });
 
   it("no restablece a un usuario desactivado", async () => {

@@ -37,6 +37,16 @@ describe("validarCambioDeUsuario (un admin no se degrada ni se desactiva)", () =
     ).toBeNull();
   });
 
+  it("sin ningun cambio pedido sobre si mismo no hay motivo de rechazo", () => {
+    expect(
+      validarCambioDeUsuario({
+        actorId: ADMIN,
+        objetivoId: ADMIN,
+        rolActual: "admin",
+      }),
+    ).toBeNull();
+  });
+
   it("un admin no puede desactivarse a si mismo", () => {
     expect(
       validarCambioDeUsuario({
