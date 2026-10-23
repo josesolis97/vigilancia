@@ -68,6 +68,7 @@ F() { echo "exists(select 1 from pg_proc p join pg_namespace n on n.oid = p.pron
 BUCKET() { echo "exists(select 1 from storage.buckets where id = '$1')"; }
 POL_STORAGE() { echo "exists(select 1 from pg_policies where schemaname = 'storage' and tablename = 'objects' and policyname = '$1')"; }
 EXT() { echo "exists(select 1 from pg_extension where extname = '$1')"; }
+COL() { echo "exists(select 1 from information_schema.columns where table_schema = 'public' and table_name = '$1' and column_name = '$2')"; }
 PUB() { echo "exists(select 1 from pg_publication_tables where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = '$1')"; }
 
 # Objetos "firma" de cada migracion. TODOS presentes = aplicada; NINGUNO = falta; mezcla = ambiguo.
@@ -90,6 +91,8 @@ sondas() {
       echo "not exists(select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and p.proname = 'registrar_escaneo' and p.pronargs = 7)" ;;
     20261023000100) T panel_guardias_en_turno; T panel_rondas_hoy; T panel_novedades_recientes; T panel_escaneos_invalidos_hoy ;;
     20261023000200) PUB novedad; PUB escaneo; PUB fichaje; PUB ronda_ejecucion ;;
+    20261024000100) F listar_usuarios; F proteger_ultimo_admin; COL perfil debe_cambiar_clave ;;
+    20261024000200) T panel_fichajes; F fichaje_vigente; COL fichaje motivo_correccion ;;
     *) return 0 ;;
   esac
 }
