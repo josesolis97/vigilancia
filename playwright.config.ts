@@ -8,7 +8,9 @@ const PORT = Number(process.env.E2E_PORT ?? 3000);
 
 export default defineConfig({
   testDir: "./tests/e2e",
-  fullyParallel: true,
+  // Los specs comparten usuarios sembrados (un guardia solo puede tener un turno abierto).
+  fullyParallel: false,
+  workers: 1,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 2 : 0,
   reporter: process.env.CI ? "github" : "list",

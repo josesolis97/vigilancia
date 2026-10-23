@@ -62,7 +62,8 @@ async function leerCache(page: Page, clave: string) {
           get.onerror = () => reject(get.error);
         };
       }),
-    clave,
+    // El cache es por usuario: u:<id del usuario>:<clave>.
+    `u:${USUARIOS.guardia_x.id}:${clave}`,
   ) as Promise<{
     turno: unknown;
     rondasPorObjetivo: Record<string, unknown>;
@@ -169,14 +170,15 @@ test("ronda offline: escaneo del QR + novedad con foto, y sincronizacion tardia 
       timeout: 20_000,
     })
     .not.toBeNull();
-  await expect(page.getByText("E2E Plan")).toBeVisible();
+  // (.first(): la generacion on-demand puede sumar otra ejecucion del plan segun la hora.)
+  await expect(page.getByText("E2E Plan").first()).toBeVisible();
 
   // 3. Sin senal: el service worker entrega el shell y la app sigue funcionando.
   await context.setOffline(true);
   await page.goto("/guardia");
   await expect(page.getByRole("status").first()).toContainText(/sin conexión/i);
   await expect(page.getByText(/en turno/i)).toBeVisible();
-  await expect(page.getByText("E2E Plan")).toBeVisible();
+  await expect(page.getByText("E2E Plan").first()).toBeVisible();
 
   // La ventana de la ronda se cierra en ~45 s: el escaneo se hace DENTRO, el envio FUERA.
   sqlAdmin(
