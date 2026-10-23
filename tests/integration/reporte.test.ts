@@ -44,12 +44,16 @@ const PT = [1, 2, 3].map((n) => `dddddddd-0000-0000-0000-0000000010d${n}`);
 const TOKEN_TARDE = ["tok-r10-t1", "tok-r10-t2", "tok-r10-t3"];
 const TIPO_ALTA = "eeeeeeee-0000-0000-0000-0000000010e1";
 const TIPO_INFO = "eeeeeeee-0000-0000-0000-0000000010e2";
-const R = [1, 2, 3, 4, 5, 6].map(
+const R = [1, 2, 3, 4, 5, 6, 7].map(
   (n) => `f0000000-0000-0000-0000-0000000010f${n}`,
 );
-const N = [1, 2, 3, 4, 5, 6, 7].map(
-  (n) => `a1000000-0000-0000-0000-0000000010a${n}`,
+const N = Array.from(
+  { length: 12 },
+  (_, i) =>
+    `a1000000-0000-0000-0000-00000010a${String(i + 1).padStart(3, "0")}`,
 );
+const PLAN_MUCHOS = "cccccccc-0000-0000-0000-0000000010b4";
+const F_ANA_INGRESO = "9f000000-0000-0000-0000-0000000010a1";
 
 const lista = (ids: string[]) => ids.map((i) => `'${i}'`).join(",");
 const servicio = clienteServicio();
@@ -69,14 +73,12 @@ async function crearGuardia(nombre: string) {
   });
   if (error || !data.user) throw new Error(error?.message);
   extras.push(data.user.id);
-  const r = await servicio
-    .from("perfil")
-    .insert({
-      id: data.user.id,
-      empresa_id: EMPRESA_X,
-      rol: "guardia",
-      nombre,
-    });
+  const r = await servicio.from("perfil").insert({
+    id: data.user.id,
+    empresa_id: EMPRESA_X,
+    rol: "guardia",
+    nombre,
+  });
   if (r.error) throw new Error(r.error.message);
   return data.user.id;
 }
@@ -279,6 +281,7 @@ beforeAll(async () => {
       plan(PLAN, OBJ, EMPRESA_X),
       plan(PLAN_Y, OBJ_Y, EMPRESA_Y),
       plan(PLAN_TARDE, OBJ_TARDE, EMPRESA_X),
+      plan(PLAN_MUCHOS, OBJ_MUCHOS, EMPRESA_X),
     ]);
   expect(r.error).toBeNull();
   r = await servicio.from("plan_ronda_punto").insert(
@@ -315,16 +318,31 @@ beforeAll(async () => {
   // Fichajes del dia local 15/09: ana 08:00-16:00 AR; beto entra 23:30 AR (02:30Z del 16/09)
   // y no sale; fichajes fuera del rango: 14/09 y 00:30 AR del 16/09.
   r = await servicio.from("fichaje").insert([
-    fichaje(randomUUID(), ana, "ingreso", "2026-09-15T11:00:00Z", {
+    fichaje(F_ANA_INGRESO, ana, "ingreso", "2026-09-15T11:00:00Z", {
       fuera_de_zona: true,
     }),
     fichaje(randomUUID(), ana, "egreso", "2026-09-15T19:00:00Z", {
       precision_baja: true,
     }),
-    fichaje(randomUUID(), beto, "ingreso", "2026-09-16T02:30:00Z"),
+    // Sincronizado a la manana siguiente: el dia lo define cuando ocurrio, no cuando llego.
+    fichaje(randomUUID(), beto, "ingreso", "2026-09-16T02:30:00Z", {
+      servidor_en: "2026-09-16T11:00:00Z",
+    }),
     fichaje(randomUUID(), ana, "ingreso", "2026-09-14T11:00:00Z"),
     fichaje(randomUUID(), ana, "egreso", "2026-09-14T19:00:00Z"),
     fichaje(randomUUID(), beto, "egreso", "2026-09-16T03:30:00Z"),
+    // Fichaje de OTRO objetivo del mismo dia: no debe aparecer en el reporte de OBJ.
+    fichaje(randomUUID(), ana, "ingreso", "2026-09-15T12:00:00Z", {
+      objetivo_id: OBJ_MUCHOS,
+    }),
+  ]);
+  expect(r.error).toBeNull();
+  // Correccion del supervisor: el ingreso de ana se corrige a las 07:30 AR.
+  r = await servicio.from("fichaje").insert([
+    fichaje(randomUUID(), ana, "ingreso", "2026-09-15T10:30:00Z", {
+      corrige_a: F_ANA_INGRESO,
+      fuera_de_zona: true, // corregir_fichaje copia las marcas del original
+    }),
   ]);
   expect(r.error).toBeNull();
 
@@ -368,6 +386,13 @@ beforeAll(async () => {
         R[5],
         "2026-09-14T20:00:00Z",
         "2026-09-14T20:35:00Z",
+        "completa",
+      ),
+      // Justo a las 00:00 AR del 16: pertenece al dia siguiente (limite superior exclusivo).
+      ejecucion(
+        R[6],
+        "2026-09-16T03:00:00Z",
+        "2026-09-16T03:35:00Z",
         "completa",
       ),
     ].join("\n"),
@@ -416,6 +441,7 @@ beforeAll(async () => {
         "alta",
         "Porton abierto",
         "2026-09-16T02:30:00Z",
+        { servidor_en: "2026-09-16T12:00:00Z" },
       ),
     ]);
   expect(r.error).toBeNull();
@@ -480,7 +506,51 @@ beforeAll(async () => {
       "Ronda sin novedad",
       "2026-09-15T22:00:00Z",
     ),
+    // Justo en los bordes del dia local: 00:00 AR del 15 (incluida) y del 16 (excluida).
+    novedad(
+      N[7],
+      ana,
+      TIPO_INFO,
+      "info",
+      "Borde inicio",
+      "2026-09-15T03:00:00Z",
+    ),
+    novedad(N[8], ana, TIPO_INFO, "info", "Borde fin", "2026-09-16T03:00:00Z"),
+    // Cadena de tres: solo la original cae en el rango.
+    novedad(N[9], ana, TIPO_ALTA, "alta", "Cadena 1", "2026-09-15T14:00:00Z"),
+    // Novedad de otro objetivo del mismo dia: no debe aparecer en el reporte de OBJ.
+    novedad(
+      N[11],
+      ana,
+      TIPO_INFO,
+      "info",
+      "Otro objetivo",
+      "2026-09-15T14:30:00Z",
+      {
+        objetivo_id: OBJ_MUCHOS,
+      },
+    ),
   ]);
+  expect(r.error).toBeNull();
+  r = await servicio.from("novedad").insert([
+    novedad(N[10], ana, TIPO_ALTA, "alta", "Cadena 2", "2026-09-16T10:00:00Z", {
+      corrige_a: N[9],
+    }),
+  ]);
+  expect(r.error).toBeNull();
+  r = await servicio
+    .from("novedad")
+    .insert([
+      novedad(
+        randomUUID(),
+        ana,
+        TIPO_INFO,
+        "info",
+        "Cadena 3",
+        "2026-09-17T10:00:00Z",
+        { corrige_a: N[10] },
+      ),
+    ]);
   expect(r.error).toBeNull();
   r = await servicio.from("novedad_adjunto").insert(
     [1, 2].map(() => {
@@ -496,6 +566,39 @@ beforeAll(async () => {
     }),
   );
   expect(r.error).toBeNull();
+
+  // Volumen: 1005 escaneos sin ronda (mas que max_rows) y 130 rondas con un escaneo cada una
+  // (mas que un lote de ids) en OBJ_MUCHOS, todo el dia D.
+  r = await servicio
+    .from("escaneo")
+    .insert(
+      Array.from({ length: 1005 }, (_, i) =>
+        escaneo(
+          null,
+          P_MUCHOS,
+          ana,
+          new Date(Date.parse("2026-09-15T13:00:00Z") + i * 1000).toISOString(),
+          { valido: false, motivos: ["fuera_de_ventana"] },
+        ),
+      ),
+    );
+  expect(r.error).toBeNull();
+  sqlAdmin(`
+    insert into public.ronda_ejecucion (id, empresa_id, plan_ronda_id, objetivo_id, programada_inicio, ventana_fin, snapshot, estado)
+    select gen_random_uuid(), '${EMPRESA_X}', '${PLAN_MUCHOS}', '${OBJ_MUCHOS}',
+           '2026-09-15T10:00:00Z'::timestamptz + g * interval '1 minute',
+           '2026-09-15T10:00:00Z'::timestamptz + g * interval '1 minute' + interval '30 seconds',
+           jsonb_build_object('nombre','Ronda Mucha','orden_obligatorio',false,
+             'puntos',jsonb_build_array(jsonb_build_object('punto_control_id','${P_MUCHOS}','nombre','Punto m1','orden',1))),
+           'completa'
+      from generate_series(0, 129) g;
+    insert into public.escaneo (id, empresa_id, ronda_ejecucion_id, punto_control_id, qr_token_leido, guardia_id,
+                                dispositivo_en, servidor_en, lat, lng, precision_m, distancia_m, valido, motivos, reloj_sospechoso)
+    select gen_random_uuid(), '${EMPRESA_X}', e.id, '${P_MUCHOS}', 'tok-r10-m1', '${ana}',
+           e.programada_inicio + interval '5 seconds', e.programada_inicio + interval '5 seconds',
+           -34.6, -58.4, 9, 4, true, '{}', false
+      from public.ronda_ejecucion e where e.objetivo_id = '${OBJ_MUCHOS}';
+  `);
 }, 120_000);
 
 afterAll(async () => {
@@ -535,6 +638,34 @@ describe("cargarDatosReporte con la sesion del usuario (R8.5)", () => {
     expect(await pedir(supervisorY, OBJ)).toBeNull();
   });
 
+  it("un id mal formado es un error de la consulta, no un 'no encontrado'", async () => {
+    await expect(pedir(supervisorX, "no-es-un-uuid")).rejects.toThrow();
+  });
+
+  it("el intervalo es [inicio, fin): incluye 00:00 AR del primer dia y excluye 00:00 AR del siguiente", async () => {
+    const d = (await pedir(supervisorX, OBJ))!;
+    const ids = d.novedades.map((n) => n.id);
+    expect(ids).toContain(N[6]);
+    expect(d.novedades.map((n) => n.texto)).toContain("Borde inicio");
+    expect(d.novedades.map((n) => n.texto)).not.toContain("Borde fin");
+    expect(d.rondas.map((r) => r.id)).not.toContain(R[6]);
+  });
+
+  it("la zona horaria sale de la empresa del usuario", async () => {
+    sqlAdmin(
+      `update public.empresa set tz = 'Asia/Kolkata' where id = '${EMPRESA_Y}';`,
+    );
+    try {
+      const d = (await pedir(supervisorY, OBJ_Y))!;
+      expect(d.empresa.tz).toBe("Asia/Kolkata");
+      expect(d.limites).toEqual(limitesUtc(D, D, "Asia/Kolkata"));
+    } finally {
+      sqlAdmin(
+        `update public.empresa set tz = '${TZ}' where id = '${EMPRESA_Y}';`,
+      );
+    }
+  });
+
   it("objetivo inexistente: nada", async () => {
     expect(await pedir(supervisorX, randomUUID())).toBeNull();
   });
@@ -566,14 +697,23 @@ describe("el reporte coincide con la base (R8.2)", () => {
       `select count(*) from public.fichaje where objetivo_id = '${OBJ}' and ${enRangoSql("dispositivo_en")};`,
     );
     expect(d.fichajes).toHaveLength(Number(enBase[0][0]));
-    expect(d.fichajes).toHaveLength(3);
+    // ingreso de ana (original), su correccion, su egreso y el ingreso de beto.
+    expect(d.fichajes).toHaveLength(4);
     const m = armarReporte(d, AHORA);
     expect(m.fichajes.turnos.map((t) => [t.guardia, t.duracionMin])).toEqual([
-      ["Rpt Ana", 480],
+      ["Rpt Ana", 510],
       ["Rpt Beto", null],
     ]);
     const ana1 = m.fichajes.turnos[0];
     expect(ana1).toMatchObject({ fueraDeZona: true, precisionBaja: true });
+    // La correccion (07:30 AR) reemplaza al ingreso original (08:00 AR) y deja constancia.
+    expect(ana1.ingreso).toBe("2026-09-15T10:30:00+00:00");
+    expect(ana1.correcciones).toEqual([
+      {
+        evento: "ingreso",
+        original: { tipo: "ingreso", instante: "2026-09-15T11:00:00+00:00" },
+      },
+    ]);
     // Beto entro a las 23:30 AR del 15 y no tiene egreso dentro del rango.
     expect(m.fichajes.turnos[1].ingreso).toBe("2026-09-16T02:30:00+00:00");
   });
@@ -669,7 +809,9 @@ describe("el reporte coincide con la base (R8.2)", () => {
     expect(m.novedades.total).toBe(
       enBase.reduce((s, [, n]) => s + Number(n), 0),
     );
-    expect(m.novedades.total).toBe(4); // n0 (23:30 AR), n3, n4, n6
+    // n0 (23:30 AR), n3, n4, n6, borde de inicio (00:00 AR) y la primera de la cadena de tres;
+    // el borde de fin (00:00 AR del 16) y la novedad de otro objetivo quedan fuera.
+    expect(m.novedades.total).toBe(6);
     expect(m.novedades.correcciones).toBe(1);
   });
 
@@ -686,8 +828,18 @@ describe("el reporte coincide con la base (R8.2)", () => {
       ["Vidrio roto", false, true],
       ["Vidrio ya reparado", true, false],
     ]);
-    // La novedad solo fuera del rango (00:30 AR del 16) no aparece.
-    expect(cadenas.flat().map((x) => x[0])).not.toContain("Fuera de rango");
+    // Cadena de tres: las correcciones posteriores (a 2 saltos) tambien se traen.
+    expect(cadenas).toContainEqual([
+      ["Cadena 1", false, false],
+      ["Cadena 2", true, true],
+      ["Cadena 3", true, true],
+    ]);
+    // Lo que solo esta fuera del rango (00:30 AR del 16, borde de fin) no aparece, ni lo de otro objetivo.
+    const textos = cadenas.flat().map((x) => x[0]);
+    expect(textos).not.toContain("Fuera de rango");
+    expect(textos).not.toContain("Borde fin");
+    expect(textos).toContain("Borde inicio");
+    expect(textos).not.toContain("Otro objetivo");
   });
 
   it("novedades: fotos subidas y pendientes", async () => {
@@ -708,9 +860,9 @@ describe("el reporte coincide con la base (R8.2)", () => {
   it("rango de varios dias abarca todo lo anterior", async () => {
     const d = (await pedir(supervisorX, OBJ, "2026-09-14", "2026-09-16"))!;
     const m = armarReporte(d, AHORA);
-    expect(m.rondas.total).toBe(6);
+    expect(m.rondas.total).toBe(7); // las 6 de antes + la de 00:00 AR del 16
     expect(m.fichajes.turnos).toHaveLength(3);
-    expect(m.novedades.total).toBe(7);
+    expect(m.novedades.total).toBe(11);
   });
 
   it("rango sin actividad: sin actividad en todas las secciones (R8.4)", async () => {
@@ -728,21 +880,22 @@ describe("el reporte coincide con la base (R8.2)", () => {
   });
 });
 
-describe("paginacion: mas filas que el limite de PostgREST", () => {
-  it("trae los 1005 escaneos fuera de ronda del rango", async () => {
-    const filas = Array.from({ length: 1005 }, (_, i) =>
-      escaneo(
-        null,
-        P_MUCHOS,
-        ana,
-        new Date(Date.parse("2026-09-15T13:00:00Z") + i * 1000).toISOString(),
-        { valido: false, motivos: ["fuera_de_ventana"] },
-      ),
-    );
-    const r = await servicio.from("escaneo").insert(filas);
-    expect(r.error).toBeNull();
+describe("volumen: paginacion y lotes de ids", () => {
+  it("trae los 1005 escaneos fuera de ronda (mas que max_rows de PostgREST), sin repetir", async () => {
     const m = armarReporte((await pedir(supervisorX, OBJ_MUCHOS))!, AHORA);
     expect(m.rondas.escaneosFueraDeRonda).toHaveLength(1005);
+    expect(new Set(m.rondas.escaneosFueraDeRonda.map((e) => e.id)).size).toBe(
+      1005,
+    );
+  }, 60_000);
+
+  it("130 rondas (mas de un lote de ids): cada una con su escaneo", async () => {
+    const m = armarReporte((await pedir(supervisorX, OBJ_MUCHOS))!, AHORA);
+    expect(m.rondas.total).toBe(130);
+    expect(
+      m.rondas.detalle.every((r) => r.puntosOk === 1 && r.puntosTotal === 1),
+    ).toBe(true);
+    expect(m.rondas.detalle.flatMap((r) => r.escaneos)).toHaveLength(130);
   }, 60_000);
 });
 
