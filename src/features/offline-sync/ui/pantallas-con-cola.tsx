@@ -17,7 +17,7 @@ import {
   crearEnviarFichaje,
   crearEnviarNovedad,
 } from "../application/adaptadores";
-import { buscarPuntoPorToken } from "../application/cache-offline";
+import { marcarPuntosEnCola } from "../application/en-cola";
 import { crearGateOffline } from "../application/gate-offline";
 import { turnoLocal } from "../domain/cola";
 import { useCola } from "./contexto-cola";
@@ -75,31 +75,6 @@ export function FichajeConCola(props: PropsFichaje) {
   );
 }
 
-function conEnCola(
-  ronda: RondaGuardia,
-  items: ReturnType<typeof useCola>["estado"]["items"],
-  puntos: NonNullable<ReturnType<typeof useCola>["inicio"]>["puntos"],
-): RondaGuardia {
-  const pendientes = new Set<string>();
-  for (const i of items) {
-    if (
-      i.tipo === "escaneo" &&
-      i.estado !== "error" &&
-      i.payload.rondaEjecucionId === ronda.id
-    ) {
-      const p = buscarPuntoPorToken(puntos, i.payload.qrToken);
-      if (p) pendientes.add(p.id);
-    }
-  }
-  return {
-    ...ronda,
-    puntos: ronda.puntos.map((p) => ({
-      ...p,
-      enCola: !p.escaneado && pendientes.has(p.id),
-    })),
-  };
-}
-
 type PropsRonda = {
   ronda: RondaGuardia;
   ahora: string;
@@ -113,7 +88,7 @@ export function RondaConCola({ turnoBase, ...props }: PropsRonda) {
   const gate = useGate(turnoBase);
   const puntos = useMemo(() => inicio?.puntos ?? [], [inicio]);
   const ronda = useMemo(
-    () => conEnCola(props.ronda, estado.items, puntos),
+    () => marcarPuntosEnCola(props.ronda, estado.items, puntos),
     // Solo al cargar: despues el container lleva su propio estado.
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [props.ronda, cargada, puntos],
