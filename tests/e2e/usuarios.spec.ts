@@ -75,7 +75,9 @@ test("el admin crea un guardia; ingresa con la clave temporal, la cambia y llega
 
   await guardia.waitForLoadState("networkidle");
   await guardia.getByLabel("Contraseña actual").fill(temporal);
-  await guardia.getByLabel("Contraseña nueva", { exact: true }).fill("Nueva-Clave-9753");
+  await guardia
+    .getByLabel("Contraseña nueva", { exact: true })
+    .fill("Nueva-Clave-9753");
   await guardia.getByLabel("Repetir contraseña nueva").fill("Nueva-Clave-9753");
   await guardia.getByRole("button", { name: "Cambiar contraseña" }).click();
   await expect(guardia).toHaveURL(/\/guardia$/);
@@ -108,15 +110,17 @@ test("clave actual incorrecta: muestra el error y conserva lo tipeado", async ({
   await expect(guardia).toHaveURL(/\/cambiar-clave$/);
   await guardia.waitForLoadState("networkidle");
   await guardia.getByLabel("Contraseña actual").fill("incorrecta-Total1");
-  await guardia.getByLabel("Contraseña nueva", { exact: true }).fill("Nueva-Clave-9753");
+  await guardia
+    .getByLabel("Contraseña nueva", { exact: true })
+    .fill("Nueva-Clave-9753");
   await guardia.getByLabel("Repetir contraseña nueva").fill("Nueva-Clave-9753");
   await guardia.getByRole("button", { name: "Cambiar contraseña" }).click();
   await expect(
     guardia.getByText("La contraseña actual no es correcta."),
   ).toBeVisible();
-  await expect(guardia.getByLabel("Contraseña nueva", { exact: true })).toHaveValue(
-    "Nueva-Clave-9753",
-  );
+  await expect(
+    guardia.getByLabel("Contraseña nueva", { exact: true }),
+  ).toHaveValue("Nueva-Clave-9753");
   await expect(guardia).toHaveURL(/\/cambiar-clave$/);
 });
 

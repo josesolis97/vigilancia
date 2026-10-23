@@ -91,12 +91,10 @@ describe("FormularioUsuario (crear)", () => {
   });
 
   it("muestra el mensaje general cuando no hay errores por campo", async () => {
-    const enviar = vi
-      .fn()
-      .mockResolvedValue({
-        ok: false,
-        mensaje: "Solo un administrador activo puede gestionar usuarios.",
-      });
+    const enviar = vi.fn().mockResolvedValue({
+      ok: false,
+      mensaje: "Solo un administrador activo puede gestionar usuarios.",
+    });
     render(
       <FormularioUsuario
         modo="crear"
