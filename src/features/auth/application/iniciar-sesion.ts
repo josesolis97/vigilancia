@@ -30,5 +30,5 @@ export async function iniciarSesion(
     await supabase.auth.signOut();
     return { error: "Usuario sin perfil activo." };
   }
-  redirect(rutaInicial(rol));
+  redirect(rutaInicial(rol, data?.claims?.debe_cambiar_clave === true));
 }

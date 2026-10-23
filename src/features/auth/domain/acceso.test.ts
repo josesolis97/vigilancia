@@ -39,4 +39,54 @@ describe("rutaInicial", () => {
     expect(rutaInicial("supervisor")).toBe("/panel");
     expect(rutaInicial("admin")).toBe("/panel");
   });
+
+  it("con clave por cambiar, todos van a /cambiar-clave", () => {
+    for (const rol of ["guardia", "supervisor", "admin"] as const) {
+      expect(rutaInicial(rol, true)).toBe("/cambiar-clave");
+    }
+    expect(rutaInicial("guardia", false)).toBe("/guardia");
+  });
+});
+
+describe("clave por cambiar (debe_cambiar_clave)", () => {
+  it.each(["/guardia", "/guardia/rondas/1", "/panel", "/panel/objetivos"])(
+    "redirige %s a /cambiar-clave sin importar el rol",
+    (ruta) => {
+      for (const rol of ["guardia", "supervisor", "admin"] as const) {
+        expect(decidirAcceso(ruta, rol, true)).toBe("cambiar-clave");
+      }
+    },
+  );
+
+  it("sin sesion sigue yendo a login", () => {
+    expect(decidirAcceso("/panel", null, true)).toBe("login");
+  });
+
+  it("/cambiar-clave exige sesion pero acepta a cualquier rol, con o sin marca", () => {
+    expect(decidirAcceso("/cambiar-clave", null)).toBe("login");
+    for (const rol of ["guardia", "supervisor", "admin"] as const) {
+      expect(decidirAcceso("/cambiar-clave", rol, false)).toBe("permitir");
+      expect(decidirAcceso("/cambiar-clave", rol, true)).toBe("permitir");
+    }
+  });
+
+  it("sin marca, el comportamiento anterior no cambia", () => {
+    expect(decidirAcceso("/panel", "guardia", false)).toBe("denegar");
+    expect(decidirAcceso("/panel", "admin", false)).toBe("permitir");
+  });
+});
+
+describe("/panel/usuarios es solo para admin", () => {
+  it("supervisor es denegado en /panel/usuarios y subrutas", () => {
+    expect(decidirAcceso("/panel/usuarios", "supervisor")).toBe("denegar");
+    expect(decidirAcceso("/panel/usuarios/x", "supervisor")).toBe("denegar");
+  });
+
+  it("admin accede", () => {
+    expect(decidirAcceso("/panel/usuarios", "admin")).toBe("permitir");
+  });
+
+  it("no confunde prefijos parecidos", () => {
+    expect(decidirAcceso("/panel/usuariosx", "supervisor")).toBe("permitir");
+  });
 });

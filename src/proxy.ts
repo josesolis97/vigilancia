@@ -1,10 +1,14 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
-import { decidirAcceso, esRolUsuario } from "@/features/auth/domain/acceso";
+import {
+  decidirAcceso,
+  esRolUsuario,
+  RUTA_CAMBIAR_CLAVE,
+} from "@/features/auth/domain/acceso";
 import { SUPABASE_ANON_KEY, SUPABASE_URL } from "@/shared/supabase/entorno";
 
-// Next 16: `proxy` reemplaza a `middleware`. Protege /guardia y /panel por rol (R1.1, R1.5).
+// Next 16: `proxy` reemplaza a `middleware`. Protege /guardia y /panel por rol (R1.1, R1.5) y fuerza /cambiar-clave si hay clave temporal.
 export async function proxy(request: NextRequest) {
   let respuesta = NextResponse.next({ request });
 
@@ -25,8 +29,15 @@ export async function proxy(request: NextRequest) {
   const { data } = await supabase.auth.getClaims();
   const rolClaim = data?.claims?.rol;
   const rol = esRolUsuario(rolClaim) ? rolClaim : null;
+  const debeCambiarClave = data?.claims?.debe_cambiar_clave === true;
 
-  switch (decidirAcceso(request.nextUrl.pathname, rol)) {
+  switch (decidirAcceso(request.nextUrl.pathname, rol, debeCambiarClave)) {
+    case "cambiar-clave": {
+      const url = request.nextUrl.clone();
+      url.pathname = RUTA_CAMBIAR_CLAVE;
+      url.search = "";
+      return NextResponse.redirect(url);
+    }
     case "login": {
       const url = request.nextUrl.clone();
       url.pathname = "/login";
@@ -41,5 +52,5 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/guardia/:path*", "/panel/:path*"],
+  matcher: ["/guardia/:path*", "/panel/:path*", "/cambiar-clave"],
 };
