@@ -422,7 +422,6 @@ function Rondas({ m }: { m: ModeloReporte }) {
 }
 
 function Novedad({ c, tz }: { c: CadenaNovedad; tz: string }) {
-  const corregida = c.miembros.length > 1;
   return (
     <View style={e.novedad} wrap={false}>
       {c.miembros.map((n, i) => (
@@ -442,7 +441,7 @@ function Novedad({ c, tz }: { c: CadenaNovedad; tz: string }) {
               {ETIQUETA_GRAVEDAD[n.gravedad]}
             </Text>
             <Text style={{ color: APAGADO }}> - {n.guardia}</Text>
-            {corregida && i < c.miembros.length - 1 && (
+            {i < c.miembros.length - 1 && (
               <Text style={{ fontFamily: "Helvetica-Bold" }}> - Corregida</Text>
             )}
           </View>
