@@ -80,6 +80,7 @@ describe("esNavegacionDelGuardia", () => {
       "/offline",
       "/api/cron/ejecuciones",
       "/quien",
+      "/q/abc/extra",
     ]) {
       expect(esNavegacionDelGuardia(p)).toBe(false);
     }

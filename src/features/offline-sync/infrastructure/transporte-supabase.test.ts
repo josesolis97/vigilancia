@@ -194,6 +194,21 @@ describe("transporte: RPC de fichaje, escaneo y novedad", () => {
     });
   });
 
+  it("un 403 con mensaje generico es no_autorizado", async () => {
+    const { c } = cliente({
+      rpc: async () => ({
+        data: null,
+        error: { message: "permission denied for table x", code: "42501" },
+        status: 403,
+      }),
+    });
+    expect(await crearTransporteSupabase(c)(fichaje, ctx())).toEqual({
+      ok: false,
+      clase: "permanente",
+      motivo: "no_autorizado",
+    });
+  });
+
   it.each([0, 500, 502, 503, 401, 429])(
     "HTTP %i es reintentable",
     async (status) => {
@@ -305,6 +320,17 @@ describe("transporte: foto (Storage + registrar_adjunto)", () => {
     expect(await crearTransporteSupabase(c)(adjunto, ctx(foto))).toMatchObject({
       clase: "reintentable",
     });
+  });
+
+  it("si exists() devuelve un error (sin lanzar) tampoco se decide: reintentable", async () => {
+    const { c, rpc } = cliente({
+      upload: async () => ({ error: { message: "x", statusCode: "409" } }),
+      exists: async () => ({ data: null, error: { message: "timeout" } }),
+    });
+    expect(await crearTransporteSupabase(c)(adjunto, ctx(foto))).toMatchObject({
+      clase: "reintentable",
+    });
+    expect(rpc).not.toHaveBeenCalled();
   });
 
   it.each(["413", "415", "400"])(

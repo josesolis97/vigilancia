@@ -65,6 +65,12 @@ describe("crearEnviarFichaje", () => {
     )(fichaje);
     expect(r).toEqual({ ok: false, motivo: "turno_ya_abierto" });
   });
+  it("rechazado por permisos -> no_autorizado", async () => {
+    const r = await crearEnviarFichaje(
+      colaFalsa({ tipo: "rechazado", motivo: "no_autorizado" }),
+    )(fichaje);
+    expect(r).toEqual({ ok: false, motivo: "no_autorizado" });
+  });
   it("rechazado con motivo desconocido -> error generico", async () => {
     const r = await crearEnviarFichaje(
       colaFalsa({ tipo: "rechazado", motivo: "algo_raro" }),

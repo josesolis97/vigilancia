@@ -139,6 +139,13 @@ describe("VistaOffline (R6.1: la app carga y opera sin red)", () => {
     ).toBeInTheDocument();
   });
 
+  it("el escaneo sin turno no toca el GPS: pide fichar el ingreso (R3.5)", async () => {
+    montar("/q/AbCdEfGhIjKlMnOpQrStUv", { ...INICIO, turno: null });
+    expect(
+      await screen.findByText(/necesitás un turno abierto para escanear/i),
+    ).toBeInTheDocument();
+  });
+
   it("una ruta desconocida ofrece volver al inicio", () => {
     montar("/guardia/cualquier-cosa", INICIO);
     expect(screen.getByText(/necesita conexión/i)).toBeInTheDocument();

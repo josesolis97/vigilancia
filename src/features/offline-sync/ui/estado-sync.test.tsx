@@ -102,6 +102,11 @@ describe("EstadoSync (R6.6)", () => {
     expect(screen.getByRole("button", { name: /sincronizar/i })).toBeDisabled();
   });
 
+  it("sincronizando con la cola vacia igual lo informa", () => {
+    montar({ sincronizando: true });
+    expect(screen.getByRole("status")).toHaveTextContent(/sincronizando/i);
+  });
+
   it("los errores se listan con su motivo y se pueden reintentar o descartar", async () => {
     const roto = escaneo("e1", {
       estado: "error",

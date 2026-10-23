@@ -439,6 +439,29 @@ describe("descartar y reintentar (errores visibles)", () => {
   });
 });
 
+describe("reintentar: reinicia los intentos", () => {
+  it("tras reintentar un item en error, una falla de red cuenta desde cero", async () => {
+    let modo: "rechazo" | "red" = "rechazo";
+    const { cola } = await armar({
+      transporte: async () =>
+        modo === "rechazo"
+          ? { ok: false, clase: "permanente", motivo: "x" }
+          : { ok: false, clase: "reintentable", motivo: "red" },
+    });
+    await cola.encolarFichaje(fich);
+    await cola.sincronizar();
+    const [roto] = cola.estado().items;
+    expect(roto.intentos).toBe(1);
+    modo = "red";
+    await cola.reintentar(roto.id);
+    expect(cola.estado().items[0]).toMatchObject({
+      estado: "pendiente",
+      intentos: 1,
+      errorMotivo: "red",
+    });
+  });
+});
+
 describe("disparadores de sincronizacion (R6.3, R6.7)", () => {
   async function conCola() {
     const transporte = vi.fn<Transporte>(async () => OK);
@@ -564,6 +587,19 @@ describe("disparadores de sincronizacion (R6.3, R6.7)", () => {
     await esperar();
     expect(c.mensajes.length).toBe(antes);
     c.parar();
+  });
+
+  it("despues de parar, un aviso de otra pestana ya no refresca", async () => {
+    const c = await conCola();
+    c.parar();
+    await c.almacen.encolar({
+      tipo: "escaneo",
+      dispositivoEn: "2026-01-01T00:00:00.000Z",
+      payload: esc,
+    });
+    c.canal.dispatchEvent(new MessageEvent("message", { data: "cambio" }));
+    await esperar();
+    expect(c.cola.estado().items).toHaveLength(1);
   });
 
   it("cada cambio local se avisa a las otras pestanas", async () => {
