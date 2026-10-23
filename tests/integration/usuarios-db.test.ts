@@ -149,8 +149,39 @@ describe("la empresa conserva siempre un admin activo", () => {
   async function empresaConAdmin() {
     const empresaId = await crearEmpresaTemporal();
     const admin = await crearUsuarioTemporal({ empresaId, rol: "admin" });
+    // Otros roles activos NO sustituyen a un admin.
+    await crearUsuarioTemporal({ empresaId, rol: "supervisor" });
+    await crearUsuarioTemporal({ empresaId, rol: "guardia" });
     return { empresaId, admin };
   }
+
+  it("un admin ya inactivo si se puede degradar o borrar (no era respaldo de nadie)", async () => {
+    // Empresa sin ningun admin activo: tocar al inactivo no puede ser bloqueado.
+    const empresaId = await crearEmpresaTemporal();
+    const inactivo = await crearUsuarioTemporal({
+      empresaId,
+      rol: "admin",
+      activo: false,
+    });
+    const r = await servicio
+      .from("perfil")
+      .update({ rol: "guardia" })
+      .eq("id", inactivo.id);
+    expect(r.error).toBeNull();
+  });
+
+  it("dos admins que se degradan en simultaneo: solo uno lo logra", async () => {
+    for (let i = 0; i < 4; i++) {
+      const empresaId = await crearEmpresaTemporal();
+      const a = await crearUsuarioTemporal({ empresaId, rol: "admin" });
+      const b = await crearUsuarioTemporal({ empresaId, rol: "admin" });
+      const [ra, rb] = await Promise.all([
+        servicio.from("perfil").update({ activo: false }).eq("id", a.id),
+        servicio.from("perfil").update({ activo: false }).eq("id", b.id),
+      ]);
+      expect([ra.error, rb.error].filter(Boolean)).toHaveLength(1);
+    }
+  });
 
   it("no se puede degradar al unico admin (ni con service role)", async () => {
     const { admin } = await empresaConAdmin();
@@ -277,6 +308,16 @@ describe("listar_usuarios (solo admin, solo su empresa)", () => {
       const { error } = await c.rpc("listar_usuarios");
       expect(error?.code).toBe("42501");
     }
+  });
+
+  it("un admin desactivado con token vivo tampoco puede listar", async () => {
+    const empresaId = await crearEmpresaTemporal();
+    await crearUsuarioTemporal({ empresaId, rol: "admin" });
+    const inactivable = await crearUsuarioTemporal({ empresaId, rol: "admin" });
+    const cliente = await clienteDe(inactivable);
+    expect((await cliente.rpc("listar_usuarios")).error).toBeNull();
+    await servicio.from("perfil").update({ activo: false }).eq("id", inactivable.id);
+    expect((await cliente.rpc("listar_usuarios")).error?.code).toBe("42501");
   });
 
   it("el admin de Y no ve usuarios de X", async () => {
