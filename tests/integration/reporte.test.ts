@@ -90,7 +90,7 @@ function limpiar() {
     delete from public.novedad where objetivo_id in (${lista(OBJETIVOS)});
     delete from public.escaneo where qr_token_leido like '%r10-%';
     delete from public.ronda_ejecucion where objetivo_id in (${lista(OBJETIVOS)});
-    update public.fichaje set corrige_a = null where objetivo_id in (${lista(OBJETIVOS)});
+    update public.fichaje set corrige_a = null, motivo_correccion = null where objetivo_id in (${lista(OBJETIVOS)});
     delete from public.fichaje where objetivo_id in (${lista(OBJETIVOS)});
     delete from public.plan_ronda_punto where objetivo_id in (${lista(OBJETIVOS)});
     delete from public.plan_ronda where objetivo_id in (${lista(OBJETIVOS)});
@@ -341,6 +341,7 @@ beforeAll(async () => {
   r = await servicio.from("fichaje").insert([
     fichaje(randomUUID(), ana, "ingreso", "2026-09-15T10:30:00Z", {
       corrige_a: F_ANA_INGRESO,
+      motivo_correccion: "Correccion del supervisor (fixture)",
       fuera_de_zona: true, // corregir_fichaje copia las marcas del original
     }),
   ]);
