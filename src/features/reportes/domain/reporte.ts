@@ -370,13 +370,12 @@ function novedadesDe(d: DatosReporte): ModeloReporte["novedades"] {
   }[] = [];
   for (const raiz of raices) {
     const filas: NovedadFila[] = [];
-    const visto = new Set<string>();
+    // Cadena lineal (indice unico en corrige_a): sin ciclos alcanzables desde una raiz.
     for (
       let actual: NovedadFila | undefined = raiz;
-      actual && !visto.has(actual.id);
+      actual;
       actual = siguiente.get(actual.id)
     ) {
-      visto.add(actual.id);
       filas.push(actual);
     }
     if (!filas.some(enRango)) continue;

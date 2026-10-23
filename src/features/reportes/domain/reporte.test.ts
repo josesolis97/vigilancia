@@ -177,13 +177,21 @@ describe("armarReporte: encabezado", () => {
   it("color primario de marca valido; invalido o ausente = color por defecto", () => {
     const d = base();
     const defecto = armarReporte(d, AHORA).encabezado.color;
-    expect(defecto).toMatch(/^#[0-9a-f]{6}$/);
+    expect(defecto).toBe("#1e3a5f");
     d.marca = { nombreVisible: null, colorPrimario: "#B91C1C" };
     expect(armarReporte(d, AHORA).encabezado.color).toBe("#b91c1c");
     d.marca = { nombreVisible: null, colorPrimario: "rojo" };
     expect(armarReporte(d, AHORA).encabezado.color).toBe(defecto);
-    d.marca = { nombreVisible: null, colorPrimario: "url(x)" };
-    expect(armarReporte(d, AHORA).encabezado.color).toBe(defecto);
+    for (const malo of [
+      "url(x)",
+      "#b91c1cff",
+      "x#b91c1c",
+      "#b91c1c;x",
+      "#b91c1",
+    ]) {
+      d.marca = { nombreVisible: null, colorPrimario: malo };
+      expect(armarReporte(d, AHORA).encabezado.color).toBe(defecto);
+    }
   });
 });
 
@@ -247,6 +255,16 @@ describe("armarReporte: fichajes", () => {
     ]);
   });
 
+  it("turnos que empiezan a la misma hora: orden alfabetico por guardia", () => {
+    const d = base();
+    d.fichajes = [
+      fich("f1", "ingreso", "2026-10-23T08:00:00Z", { guardiaId: "g2" }),
+      fich("f2", "ingreso", "2026-10-23T08:00:00Z", { guardiaId: "g1" }),
+    ];
+    const turnos = armarReporte(d, AHORA).fichajes.turnos;
+    expect(turnos.map((t) => t.guardia)).toEqual(["Ana Ruiz", "Beto Paz"]);
+  });
+
   it("la correccion reemplaza al original y deja constancia", () => {
     const d = base();
     d.fichajes = [
@@ -303,6 +321,17 @@ describe("armarReporte: fichajes", () => {
     ]);
   });
 
+  it("ingreso y egreso en el mismo instante: el ingreso va primero", () => {
+    const d = base();
+    d.fichajes = [
+      fich("a-egreso", "egreso", "2026-10-23T09:00:00Z"),
+      fich("z-ingreso", "ingreso", "2026-10-23T09:00:00Z"),
+    ];
+    const { turnos } = armarReporte(d, AHORA).fichajes;
+    expect(turnos).toHaveLength(1);
+    expect(turnos[0]).toMatchObject({ duracionMin: 0 });
+  });
+
   it("sin fichajes: sin actividad", () => {
     const f = armarReporte(base(), AHORA).fichajes;
     expect(f.turnos).toEqual([]);
@@ -357,6 +386,13 @@ describe("armarReporte: rondas", () => {
     const [r] = armarReporte(d, AHORA).rondas.detalle;
     expect(r.puntosOk).toBe(1);
     expect(r.puntosTotal).toBe(2);
+  });
+
+  it("un escaneo valido de un punto fuera del snapshot no cuenta", () => {
+    const d = base();
+    d.rondas = [ronda("r1", { estado: "en_curso" })]; // puntos p1 y p2
+    d.escaneos = [esc("e1", "r1", "p1"), esc("e2", "r1", "p3")];
+    expect(armarReporte(d, AHORA).rondas.detalle[0].puntosOk).toBe(1);
   });
 
   it("un punto escaneado valido dos veces cuenta una vez", () => {
@@ -430,6 +466,25 @@ describe("armarReporte: rondas", () => {
         relojSospechoso: true,
       },
     ]);
+  });
+
+  it("el nombre del punto sale del snapshot de la ronda (aunque se haya renombrado despues)", () => {
+    const d = base();
+    d.rondas = [ronda("r1")];
+    d.puntos = { ...d.puntos, p1: "Portón principal (nuevo nombre)" };
+    d.escaneos = [esc("e1", "r1", "p1")];
+    expect(armarReporte(d, AHORA).rondas.detalle[0].escaneos[0].punto).toBe(
+      "Porton",
+    );
+  });
+
+  it("un escaneo de un guardia desconocido muestra Guardia", () => {
+    const d = base();
+    d.rondas = [ronda("r1")];
+    d.escaneos = [esc("e1", "r1", "p1", { guardiaId: "zz" })];
+    expect(armarReporte(d, AHORA).rondas.detalle[0].escaneos[0].guardia).toBe(
+      "Guardia",
+    );
   });
 
   it("un motivo desconocido se muestra tal cual", () => {
@@ -594,6 +649,42 @@ describe("armarReporte: novedades", () => {
       [1, 0],
       [0, 0],
     ]);
+  });
+
+  it("una correccion cuya original no esta en los datos se lista igual", () => {
+    const d = base();
+    d.novedades = [
+      nov("n2", "2026-10-23T12:00:00Z", { corrigeA: "n-ausente" }),
+    ];
+    const n = armarReporte(d, AHORA).novedades;
+    expect(n.cadenas).toHaveLength(1);
+    expect(n.cadenas[0].miembros[0]).toMatchObject({
+      id: "n2",
+      esCorreccion: true,
+    });
+    expect(n.total).toBe(1);
+  });
+
+  it("muestra el nombre del guardia y el del tipo; sin nombre, Guardia", () => {
+    const d = base();
+    d.novedades = [
+      nov("n1", "2026-10-23T12:00:00Z"),
+      nov("n2", "2026-10-23T13:00:00Z", { guardiaId: "zz" }),
+    ];
+    const m = armarReporte(d, AHORA).novedades.cadenas.map(
+      (c) => c.miembros[0],
+    );
+    expect(m.map((x) => x.guardia)).toEqual(["Ana Ruiz", "Guardia"]);
+    expect(m[0].tipo).toBe("Intrusion");
+  });
+
+  it("mas fotos subidas que declaradas: ninguna pendiente (no negativo)", () => {
+    const d = base();
+    d.novedades = [
+      nov("n1", "2026-10-23T12:00:00Z", { fotos: 3, fotosDeclaradas: 1 }),
+    ];
+    const [m] = armarReporte(d, AHORA).novedades.cadenas[0].miembros;
+    expect(m.fotosPendientes).toBe(0);
   });
 
   it("sin novedades: sin actividad", () => {
