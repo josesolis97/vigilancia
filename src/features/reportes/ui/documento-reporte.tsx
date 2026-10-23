@@ -204,17 +204,23 @@ function Tabla({
 function Seccion({
   titulo,
   color,
+  primero,
   children,
 }: {
   titulo: string;
   color: string;
-  children: ReactNode;
+  /** Primer bloque: viaja junto al titulo (un titulo nunca queda solo al pie de una pagina). */
+  primero?: ReactNode;
+  children?: ReactNode;
 }) {
   return (
     <View style={e.seccion}>
-      <Text style={[e.tituloSeccion, { borderBottomColor: color }]}>
-        {titulo}
-      </Text>
+      <View wrap={false}>
+        <Text style={[e.tituloSeccion, { borderBottomColor: color }]}>
+          {titulo}
+        </Text>
+        {primero}
+      </View>
       {children}
     </View>
   );
@@ -386,12 +392,22 @@ function Rondas({ m }: { m: ModeloReporte }) {
   const { tz, color } = m.encabezado;
   const { rondas } = m;
   return (
-    <Seccion titulo="Rondas" color={color}>
-      {rondas.sinActividad ? (
-        <Text style={e.vacio}>Sin actividad: no hay rondas en el período.</Text>
-      ) : (
+    <Seccion
+      titulo="Rondas"
+      color={color}
+      primero={
+        rondas.sinActividad ? (
+          <Text style={e.vacio}>
+            Sin actividad: no hay rondas en el período.
+          </Text>
+        ) : rondas.detalle.length > 0 ? (
+          <Ronda r={rondas.detalle[0]} tz={tz} color={color} />
+        ) : undefined
+      }
+    >
+      {!rondas.sinActividad && (
         <>
-          {rondas.detalle.map((r) => (
+          {rondas.detalle.slice(1).map((r) => (
             <Ronda key={r.id} r={r} tz={tz} color={color} />
           ))}
           {rondas.escaneosFueraDeRonda.length > 0 && (
@@ -457,16 +473,22 @@ function Novedad({ c, tz }: { c: CadenaNovedad; tz: string }) {
 
 function Novedades({ m }: { m: ModeloReporte }) {
   return (
-    <Seccion titulo="Novedades" color={m.encabezado.color}>
-      {m.novedades.sinActividad ? (
-        <Text style={e.vacio}>
-          Sin actividad: no hay novedades en el período.
-        </Text>
-      ) : (
-        m.novedades.cadenas.map((c) => (
-          <Novedad key={c.miembros[0].id} c={c} tz={m.encabezado.tz} />
-        ))
-      )}
+    <Seccion
+      titulo="Novedades"
+      color={m.encabezado.color}
+      primero={
+        m.novedades.sinActividad ? (
+          <Text style={e.vacio}>
+            Sin actividad: no hay novedades en el período.
+          </Text>
+        ) : (
+          <Novedad c={m.novedades.cadenas[0]} tz={m.encabezado.tz} />
+        )
+      }
+    >
+      {m.novedades.cadenas.slice(1).map((c) => (
+        <Novedad key={c.miembros[0].id} c={c} tz={m.encabezado.tz} />
+      ))}
     </Seccion>
   );
 }
