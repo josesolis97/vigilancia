@@ -54,7 +54,7 @@ export const ITEMS_PANEL: ItemNavegacion[] = [
     etiqueta: "Reportes",
     href: "/panel/reportes",
     icono: FileBarChart,
-    habilitado: false,
+    habilitado: true,
   },
   {
     etiqueta: "Configuración",

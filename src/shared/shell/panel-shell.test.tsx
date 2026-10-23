@@ -65,15 +65,23 @@ describe("PanelShell", () => {
     ).toHaveAttribute("href", "/panel/novedades");
   });
 
+  it("Reportes es un enlace habilitado a /panel/reportes", () => {
+    montar();
+    const nav = screen.getByRole("navigation", { name: /principal/i });
+    expect(
+      within(nav).getByRole("link", { name: /reportes/i }),
+    ).toHaveAttribute("href", "/panel/reportes");
+  });
+
   it("los modulos futuros no son enlaces y se anuncian como proximamente", () => {
     montar();
     const nav = screen.getByRole("navigation", { name: /principal/i });
-    expect(within(nav).queryByRole("link", { name: /reportes/i })).toBeNull();
-    const reportes = within(nav)
-      .getByText("Reportes")
+    expect(within(nav).queryByRole("link", { name: /fichajes/i })).toBeNull();
+    const fichajes = within(nav)
+      .getByText("Fichajes")
       .closest("[aria-disabled]");
-    expect(reportes).toHaveAttribute("aria-disabled", "true");
-    expect(reportes).toHaveTextContent(/pr.ximamente/i);
+    expect(fichajes).toHaveAttribute("aria-disabled", "true");
+    expect(fichajes).toHaveTextContent(/pr.ximamente/i);
   });
 
   it("muestra las migas de pan de la ruta actual", () => {

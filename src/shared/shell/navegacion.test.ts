@@ -106,7 +106,8 @@ describe("itemsVisibles", () => {
     const deshabilitados = ITEMS_PANEL.filter((i) => !i.habilitado).map(
       (i) => i.etiqueta,
     );
-    expect(deshabilitados).toEqual(expect.arrayContaining(["Reportes"]));
+    expect(deshabilitados).toEqual(expect.arrayContaining(["Fichajes"]));
+    expect(deshabilitados).not.toContain("Reportes");
     expect(deshabilitados).not.toContain("Rondas");
     expect(deshabilitados).not.toContain("Novedades");
   });
