@@ -229,6 +229,29 @@ describe("corregirFichaje", () => {
     expect(await filas()).toHaveLength(1);
   });
 
+  it("la hora se interpreta en la zona de la empresa (no en la del servidor)", async () => {
+    const original = await fichaje("ingreso", haceH(8));
+    await servicio
+      .from("empresa")
+      .update({ tz: "Asia/Kolkata" })
+      .eq("id", EMPRESA_X);
+    try {
+      const s = solicitud(original, { fecha: "2026-10-01", hora: "10:00" });
+      const r = await corregirFichaje(supervisorX, s, AHORA);
+      expect(r.ok).toBe(true);
+      const nueva = (await filas()).find((f) => f.id === s.correccionId)!;
+      // 10:00 en Kolkata (+05:30) = 04:30 UTC.
+      expect(new Date(nueva.dispositivo_en).toISOString()).toBe(
+        "2026-10-01T04:30:00.000Z",
+      );
+    } finally {
+      await servicio
+        .from("empresa")
+        .update({ tz: "America/Argentina/Buenos_Aires" })
+        .eq("id", EMPRESA_X);
+    }
+  });
+
   it("un fichaje ya corregido no se corrige de nuevo: hay que corregir la version vigente", async () => {
     const original = await fichaje("ingreso", haceH(8));
     expect(

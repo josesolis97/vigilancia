@@ -191,6 +191,36 @@ describe("armarTurnos: pares ingreso/egreso", () => {
     });
   });
 
+  it("la duracion se redondea al minuto mas cercano", () => {
+    const [t] = armarTurnos(
+      [
+        fila({
+          id: "i",
+          tipo: "ingreso",
+          instante: "2026-10-23T08:00:00.000Z",
+        }),
+        fila({ id: "e", tipo: "egreso", instante: "2026-10-23T08:00:40.000Z" }),
+      ],
+      new Set(),
+    );
+    expect(t.duracionMin).toBe(1);
+  });
+
+  it("ante empates el resultado no depende del orden de entrada", () => {
+    const a = fila({ id: "a", tipo: "ingreso", instante: T("08:00") });
+    const b = fila({ id: "b", tipo: "ingreso", instante: T("08:00") });
+    const abiertos = new Set(["b"]);
+    const directo = armarTurnos([a, b], abiertos).map((t) => [
+      t.clave,
+      t.estado,
+    ]);
+    const inverso = armarTurnos([b, a], abiertos).map((t) => [
+      t.clave,
+      t.estado,
+    ]);
+    expect(inverso).toEqual(directo);
+  });
+
   it("sin filas no hay turnos", () => {
     expect(armarTurnos([], new Set())).toEqual([]);
   });
@@ -545,6 +575,18 @@ describe("validarCorreccion", () => {
     const r = validarCorreccion(
       { ...ok, hora: "08:00" },
       { tz, ahora, actual },
+    );
+    expect(!r.ok && r.errores.general).toMatch(/cambios/);
+  });
+
+  it("sin cambios se mide al minuto: los segundos del valor actual no cuentan", () => {
+    const conSegundos = {
+      tipo: "ingreso" as const,
+      instante: "2026-10-23T11:00:40.000Z",
+    };
+    const r = validarCorreccion(
+      { ...ok, hora: "08:00" },
+      { tz, ahora, actual: conSegundos },
     );
     expect(!r.ok && r.errores.general).toMatch(/cambios/);
   });

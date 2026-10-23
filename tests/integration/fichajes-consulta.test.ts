@@ -314,6 +314,54 @@ describe("cargarPanelFichajes", () => {
     expect(t.duracionMin).toBe(480);
   });
 
+  it("una correccion que mueve el evento fuera del rango lo saca de ese dia (y lo pone en el nuevo)", async () => {
+    const [ing] = await insertar([{ tipo: "ingreso", en: D("11:00") }]);
+    await insertar([
+      {
+        tipo: "ingreso",
+        en: D("11:00", "25"),
+        corrigeA: ing,
+        motivo: "Fecha mal cargada",
+        registradoPor: SUP,
+      },
+    ]);
+    const original = await cargarPanelFichajes(supervisorX, filtros());
+    expect(original.pagina.total).toBe(0);
+    const nuevo = await cargarPanelFichajes(
+      supervisorX,
+      filtros({ desde: "2026-10-25", hasta: "2026-10-25" }),
+    );
+    expect(nuevo.pagina.total).toBe(1);
+    expect(nuevo.pagina.items[0].ingreso).toMatchObject({
+      corregido: true,
+      original: { instante: D("11:00") },
+    });
+  });
+
+  it("el dia se calcula en la zona horaria de la empresa", async () => {
+    // 2026-10-19T19:00Z = 16:00 del 19 en AR, pero 00:30 del 20 en Kolkata (+05:30).
+    await insertar([
+      { tipo: "ingreso", en: "2026-10-19T19:00:00.000Z" },
+      { tipo: "egreso", en: "2026-10-19T20:00:00.000Z" },
+    ]);
+    const enAr = await cargarPanelFichajes(supervisorX, filtros());
+    expect(enAr.pagina.total).toBe(0);
+    await servicio
+      .from("empresa")
+      .update({ tz: "Asia/Kolkata" })
+      .eq("id", EMPRESA_X);
+    try {
+      const enIndia = await cargarPanelFichajes(supervisorX, filtros());
+      expect(enIndia.tz).toBe("Asia/Kolkata");
+      expect(enIndia.pagina.total).toBe(1);
+    } finally {
+      await servicio
+        .from("empresa")
+        .update({ tz: "America/Argentina/Buenos_Aires" })
+        .eq("id", EMPRESA_X);
+    }
+  });
+
   it("el admin tambien lee el panel", async () => {
     await insertar([
       { tipo: "ingreso", en: D("11:00") },
