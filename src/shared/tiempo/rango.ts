@@ -147,3 +147,35 @@ export function limitesUtc(
     fin: new Date(medianocheLocalMs(sumarDias(hasta, 1), tz)).toISOString(),
   };
 }
+
+const HORA = /^([01]\d|2[0-3]):([0-5]\d)$/;
+
+/**
+ * Instante UTC (ISO) de una fecha "AAAA-MM-DD" y una hora "HH:mm" locales de la zona, o null si
+ * alguna no es valida. Mismo refinamiento en dos pasos que la medianoche local (horario de verano).
+ */
+export function instanteDeLocal(
+  fecha: string,
+  hora: string,
+  tz = TZ_POR_DEFECTO,
+): string | null {
+  const base = fechaUtcMs(fecha);
+  const h = HORA.exec(hora);
+  if (base === null || !h) return null;
+  const local = base + (Number(h[1]) * 60 + Number(h[2])) * 60_000;
+  const aproximado = local - desfasajeMs(local, tz);
+  return new Date(local - desfasajeMs(aproximado, tz)).toISOString();
+}
+
+/** Fecha "AAAA-MM-DD" y hora "HH:mm" locales de la zona para un instante. */
+export function fechaHoraLocal(
+  iso: string,
+  tz = TZ_POR_DEFECTO,
+): { fecha: string; hora: string } {
+  const p = partesDe(new Date(iso).getTime(), tz);
+  const dos = (v: number) => String(v).padStart(2, "0");
+  return {
+    fecha: `${p.anio}-${dos(p.mes)}-${dos(p.dia)}`,
+    hora: `${dos(p.hora)}:${dos(p.minuto)}`,
+  };
+}

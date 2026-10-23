@@ -6,6 +6,8 @@ import {
   MAX_DIAS_RANGO,
   sumarDias,
   validarRango,
+  fechaHoraLocal,
+  instanteDeLocal,
 } from "./rango";
 
 describe("validarRango (R8.3)", () => {
@@ -206,5 +208,96 @@ describe("limitesUtc: rango local -> intervalo UTC semiabierto", () => {
       inicio: "2026-10-23T00:00:00.000Z",
       fin: "2026-10-25T00:00:00.000Z",
     });
+  });
+});
+
+describe("instanteDeLocal (fecha y hora locales de la empresa -> instante UTC)", () => {
+  it("AR (UTC-3): 14:30 local son las 17:30 UTC", () => {
+    expect(instanteDeLocal("2026-10-23", "14:30")).toBe(
+      "2026-10-23T17:30:00.000Z",
+    );
+  });
+
+  it("23:30 AR cae en el dia siguiente en UTC", () => {
+    expect(instanteDeLocal("2026-10-23", "23:30")).toBe(
+      "2026-10-24T02:30:00.000Z",
+    );
+  });
+
+  it("00:00 local es la medianoche local", () => {
+    expect(instanteDeLocal("2026-10-23", "00:00")).toBe(
+      "2026-10-23T03:00:00.000Z",
+    );
+  });
+
+  it("zona con desfasaje de media hora (Kolkata)", () => {
+    expect(instanteDeLocal("2026-10-23", "08:15", "Asia/Kolkata")).toBe(
+      "2026-10-23T02:45:00.000Z",
+    );
+  });
+
+  it("Sydney antes y despues del cambio de horario (2026-10-04)", () => {
+    expect(instanteDeLocal("2026-10-04", "01:30", "Australia/Sydney")).toBe(
+      "2026-10-03T15:30:00.000Z",
+    );
+    expect(instanteDeLocal("2026-10-04", "12:00", "Australia/Sydney")).toBe(
+      "2026-10-04T01:00:00.000Z",
+    );
+  });
+
+  it("Nueva York en horario de verano", () => {
+    expect(instanteDeLocal("2026-07-01", "09:00", "America/New_York")).toBe(
+      "2026-07-01T13:00:00.000Z",
+    );
+  });
+
+  it.each([
+    ["2026-02-30", "10:00"],
+    ["2026-13-01", "10:00"],
+    ["26-10-23", "10:00"],
+    ["2026-10-23", "24:00"],
+    ["2026-10-23", "10:60"],
+    ["2026-10-23", "7:05"],
+    ["2026-10-23", ""],
+    ["", "10:00"],
+  ])("rechaza %s %s", (fecha, hora) => {
+    expect(instanteDeLocal(fecha, hora)).toBeNull();
+  });
+});
+
+describe("fechaHoraLocal (instante UTC -> fecha y hora locales)", () => {
+  it("AR: 17:30 UTC son las 14:30 del mismo dia", () => {
+    expect(fechaHoraLocal("2026-10-23T17:30:00.000Z")).toEqual({
+      fecha: "2026-10-23",
+      hora: "14:30",
+    });
+  });
+
+  it("02:30 UTC del 24 son las 23:30 del 23 en AR", () => {
+    expect(fechaHoraLocal("2026-10-24T02:30:00.000Z")).toEqual({
+      fecha: "2026-10-23",
+      hora: "23:30",
+    });
+  });
+
+  it("medianoche local se muestra como 00:00 (no 24:00)", () => {
+    expect(fechaHoraLocal("2026-10-23T03:00:00.000Z")).toEqual({
+      fecha: "2026-10-23",
+      hora: "00:00",
+    });
+  });
+
+  it("es la inversa de instanteDeLocal", () => {
+    for (const tz of [
+      "America/Argentina/Buenos_Aires",
+      "Asia/Kolkata",
+      "Australia/Sydney",
+    ]) {
+      const iso = instanteDeLocal("2026-10-05", "22:45", tz)!;
+      expect(fechaHoraLocal(iso, tz)).toEqual({
+        fecha: "2026-10-05",
+        hora: "22:45",
+      });
+    }
   });
 });
