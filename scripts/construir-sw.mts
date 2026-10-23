@@ -30,7 +30,7 @@ await build({
   format: "esm",
   target: "es2020",
   platform: "browser",
-  define: { "self.__SW_MANIFEST": JSON.stringify(entradas) },
+  define: { __SW_MANIFEST: JSON.stringify(entradas) },
 });
 
 console.log(

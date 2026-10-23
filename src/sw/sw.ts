@@ -10,12 +10,11 @@ import { NetworkOnly, Serwist, type PrecacheEntry } from "serwist";
 
 import { esNavegacionDelGuardia } from "./manifiesto";
 
-const global = self as unknown as {
-  __SW_MANIFEST: (PrecacheEntry | string)[];
-};
+// Lo reemplaza esbuild (define) con las entradas de precache del build.
+declare const __SW_MANIFEST: (PrecacheEntry | string)[];
 
 const serwist = new Serwist({
-  precacheEntries: global.__SW_MANIFEST,
+  precacheEntries: __SW_MANIFEST,
   skipWaiting: true,
   clientsClaim: true,
   navigationPreload: false,

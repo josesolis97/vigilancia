@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "build": "next build && node scripts/construir-sw.ts",
+    "build": "next build && node scripts/construir-sw.mts",
     "start": "next start",
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
