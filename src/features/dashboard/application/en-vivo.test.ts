@@ -291,7 +291,7 @@ describe("suscribirCambiosPanel: adaptador de Supabase Realtime", () => {
           llamadas.push("setAuth");
         }),
       },
-      channel: vi.fn(() => canal),
+      channel: vi.fn<(nombre: string) => typeof canal>(() => canal),
       removeChannel: vi.fn(async () => "ok"),
     };
     return {
