@@ -114,15 +114,14 @@ describe("itemsVisibles", () => {
     });
   });
 
-  it("los modulos futuros estan deshabilitados", () => {
-    const deshabilitados = ITEMS_PANEL.filter((i) => !i.habilitado).map(
-      (i) => i.etiqueta,
-    );
-    expect(deshabilitados).toEqual(expect.arrayContaining(["Fichajes"]));
-    expect(deshabilitados).not.toContain("Usuarios");
-    expect(deshabilitados).not.toContain("Reportes");
-    expect(deshabilitados).not.toContain("Rondas");
-    expect(deshabilitados).not.toContain("Novedades");
+  it("Fichajes esta habilitado para supervisor y admin", () => {
+    const item = ITEMS_PANEL.find((i) => i.etiqueta === "Fichajes");
+    expect(item).toMatchObject({ href: "/panel/fichajes", habilitado: true });
+    expect(item?.soloAdmin).toBeFalsy();
+  });
+
+  it("no queda ningun modulo deshabilitado", () => {
+    expect(ITEMS_PANEL.filter((i) => !i.habilitado)).toEqual([]);
   });
 });
 

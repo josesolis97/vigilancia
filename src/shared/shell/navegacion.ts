@@ -37,7 +37,7 @@ export const ITEMS_PANEL: ItemNavegacion[] = [
     etiqueta: "Fichajes",
     href: "/panel/fichajes",
     icono: Timer,
-    habilitado: false,
+    habilitado: true,
   },
   {
     etiqueta: "Rondas",

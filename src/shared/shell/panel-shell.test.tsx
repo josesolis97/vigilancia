@@ -74,15 +74,13 @@ describe("PanelShell", () => {
     ).toHaveAttribute("href", "/panel/reportes");
   });
 
-  it("los modulos futuros no son enlaces y se anuncian como proximamente", () => {
+  it("Fichajes es un enlace habilitado a /panel/fichajes", () => {
     montar();
     const nav = screen.getByRole("navigation", { name: /principal/i });
-    expect(within(nav).queryByRole("link", { name: /fichajes/i })).toBeNull();
-    const fichajes = within(nav)
-      .getByText("Fichajes")
-      .closest("[aria-disabled]");
-    expect(fichajes).toHaveAttribute("aria-disabled", "true");
-    expect(fichajes).toHaveTextContent(/pr.ximamente/i);
+    expect(
+      within(nav).getByRole("link", { name: /fichajes/i }),
+    ).toHaveAttribute("href", "/panel/fichajes");
+    expect(within(nav).queryByText(/pronto/i)).toBeNull();
   });
 
   it("Usuarios aparece para el admin pero no para el supervisor", () => {
