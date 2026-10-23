@@ -11,6 +11,12 @@ import "./globals.css";
 export const metadata: Metadata = {
   title: { default: "Vigilancia", template: "%s | Vigilancia" },
   description: "Control de rondas y novedades para personal de vigilancia",
+  icons: { apple: "/icons/icon-180.png" },
+  appleWebApp: {
+    capable: true,
+    title: "Vigilancia",
+    statusBarStyle: "default",
+  },
 };
 
 export const viewport: Viewport = {
