@@ -371,6 +371,9 @@ for p in marca_select marca_insert_admin marca_update_admin marca_delete_admin n
   chequear "politica storage.objects.$p" "$(POL_STORAGE "$p")"
 done
 chequear "hook custom_access_token_hook existe" "$(F custom_access_token_hook)"
+# Deriva de permisos: con la anon key (publica) nadie debe poder ejecutar funciones de la app.
+chequear "ninguna funcion de public ejecutable por anon" "not exists(select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and has_function_privilege('anon', p.oid, 'execute') and not exists(select 1 from pg_depend d where d.classid = 'pg_proc'::regclass and d.objid = p.oid and d.deptype = 'e'))"
+chequear "anon sin acceso a tablas de public" "not exists(select 1 from information_schema.role_table_grants where grantee = 'anon' and table_schema = 'public')"
 
 echo
 info "jobs actuales de cron:"
