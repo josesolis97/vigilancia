@@ -27,9 +27,37 @@ const PUNTOS_PLAN = [
 ];
 
 type Caso = (typeof fixtures.casos)[number];
+type EscaneoFixture = {
+  punto: string;
+  norteM?: number;
+  precisionM?: number;
+  minDesdeInicio: number;
+  origen?: "actual" | "previa" | "sin_gps";
+  edadUbicacionMin?: number;
+};
+
+function ubicacionDe(
+  e: EscaneoFixture,
+  c: { lat: number; lng: number },
+  dispositivoEn: Date,
+): EntradaEscaneo["ubicacion"] {
+  if (e.origen === "sin_gps") return { origen: "sin_gps" };
+  const coords = {
+    lat: c.lat + e.norteM! / fixtures.metrosPorGradoLat,
+    lng: c.lng,
+    precisionM: e.precisionM!,
+  };
+  return e.origen === "previa"
+    ? {
+        origen: "previa",
+        ...coords,
+        en: new Date(dispositivoEn.getTime() - e.edadUbicacionMin! * 60_000),
+      }
+    : coords;
+}
 
 function entradaDe(caso: Caso): EntradaEscaneo {
-  const e = caso.escaneo;
+  const e = caso.escaneo as EscaneoFixture;
   const c = (fixtures.puntos as Record<string, { lat: number; lng: number }>)[
     e.punto
   ];
@@ -42,6 +70,7 @@ function entradaDe(caso: Caso): EntradaEscaneo {
           lat: c.lat,
           lng: c.lng,
           radioM: fixtures.radioM,
+          interior: "interior" in caso && caso.interior === true,
         };
   const dispositivoEn = min(e.minDesdeInicio);
   const base = (fixtures.puntos as Record<string, { lat: number; lng: number }>)
@@ -59,11 +88,7 @@ function entradaDe(caso: Caso): EntradaEscaneo {
     puntosContados: ((caso as { previos?: string[] }).previos ?? []).map(
       (p) => ids[p],
     ),
-    ubicacion: {
-      lat: (c ?? base).lat + e.norteM / fixtures.metrosPorGradoLat,
-      lng: (c ?? base).lng,
-      precisionM: e.precisionM,
-    },
+    ubicacion: ubicacionDe(e, c ?? base, dispositivoEn),
     dispositivoEn,
     servidorEn: dispositivoEn,
     precisionMaxM: fixtures.precisionMaxM,
@@ -154,7 +179,11 @@ describe("validarEscaneo: bordes", () => {
 
   it("devuelve motivos sin repetir y nunca valido con motivos", () => {
     const r = validarEscaneo(
-      entradaDe(fixtures.casos[fixtures.casos.length - 1] as Caso),
+      entradaDe(
+        fixtures.casos.find(
+          (c) => c.nombre === "motivos multiples se acumulan",
+        ) as Caso,
+      ),
     );
     expect(new Set(r.motivos).size).toBe(r.motivos.length);
     expect(r.valido).toBe(r.motivos.length === 0);

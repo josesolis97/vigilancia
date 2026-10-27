@@ -126,7 +126,7 @@ export async function cargarDatosReporte(
 
   // --- Escaneos: los de esas rondas + los del objetivo sin ronda (rechazados) ---
   const COLS_ESCANEO =
-    "id, ronda_ejecucion_id, punto_control_id, guardia_id, dispositivo_en, valido, motivos, distancia_m, precision_m, reloj_sospechoso";
+    "id, ronda_ejecucion_id, punto_control_id, guardia_id, dispositivo_en, valido, motivos, distancia_m, precision_m, reloj_sospechoso, origen_ubicacion";
   const idsRondas = rondasFilas.map((r) => texto(r.id));
   const puntosObjetivo = exigir(
     await supabase
@@ -286,7 +286,11 @@ export async function cargarDatosReporte(
     valido: e.valido === true,
     motivos: Array.isArray(e.motivos) ? (e.motivos as string[]) : [],
     distanciaM: typeof e.distancia_m === "number" ? e.distancia_m : null,
-    precisionM: numero(e.precision_m),
+    precisionM: typeof e.precision_m === "number" ? e.precision_m : null,
+    origenUbicacion:
+      e.origen_ubicacion === "previa" || e.origen_ubicacion === "sin_gps"
+        ? e.origen_ubicacion
+        : "actual",
     relojSospechoso: e.reloj_sospechoso === true,
   }));
 

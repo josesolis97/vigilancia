@@ -31,6 +31,10 @@ export function textoMotivo(
       return ctx.precisionM != null && ctx.precisionMaxM != null
         ? `La ubicación del teléfono es poco precisa (${redondear(ctx.precisionM)} m, máximo ${redondear(ctx.precisionMaxM)} m). Salí a un lugar abierto y reintentá.`
         : "La ubicación del teléfono es poco precisa. Salí a un lugar abierto y reintentá.";
+    case "sin_ubicacion":
+      return "El teléfono no tiene ubicación y este punto la exige. Activá la ubicación o salí a un lugar abierto y reintentá.";
+    case "ubicacion_vencida":
+      return "La última ubicación del teléfono es demasiado vieja. Salí a un lugar abierto y reintentá.";
     case "fuera_de_ventana":
       return "La ronda no está dentro de su horario de ejecución.";
     case "duplicado_punto":
@@ -55,6 +59,10 @@ export function etiquetaMotivo(motivo: MotivoInvalido): string {
       return "Fuera del radio del punto";
     case "precision_baja":
       return "Precisión insuficiente";
+    case "sin_ubicacion":
+      return "Sin ubicación";
+    case "ubicacion_vencida":
+      return "Ubicación vencida";
     case "fuera_de_ventana":
       return "Fuera de la ventana horaria";
     case "duplicado_punto":

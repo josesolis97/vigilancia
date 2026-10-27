@@ -129,7 +129,49 @@ describe("transporte: RPC de fichaje, escaneo y novedad", () => {
       p_precision_m: 7,
       p_dispositivo_en: "2026-01-10T12:00:00.000Z",
       p_enviado_en: ENVIADO_EN,
+      // Item encolado sin origen (version vieja): cuenta como lectura actual.
+      p_origen_ubicacion: "actual",
+      p_ubicacion_en: null,
     });
+  });
+
+  it("escaneo: manda el origen de la ubicacion (previa con su hora, o sin_gps)", async () => {
+    const { c, rpc } = cliente();
+    const previa = {
+      ...escaneo,
+      payload: {
+        ...escaneo.payload,
+        origenUbicacion: "previa" as const,
+        ubicacionEn: "2026-01-10T11:50:00.000Z",
+      },
+    };
+    await crearTransporteSupabase(c)(previa, ctx());
+    expect(rpc).toHaveBeenLastCalledWith(
+      "registrar_escaneo",
+      expect.objectContaining({
+        p_origen_ubicacion: "previa",
+        p_ubicacion_en: "2026-01-10T11:50:00.000Z",
+      }),
+    );
+    const sinGps = {
+      ...escaneo,
+      payload: {
+        ...escaneo.payload,
+        lat: null,
+        lng: null,
+        precisionM: null,
+        origenUbicacion: "sin_gps" as const,
+      },
+    };
+    await crearTransporteSupabase(c)(sinGps, ctx());
+    expect(rpc).toHaveBeenLastCalledWith(
+      "registrar_escaneo",
+      expect.objectContaining({
+        p_lat: null,
+        p_origen_ubicacion: "sin_gps",
+        p_ubicacion_en: null,
+      }),
+    );
   });
 
   it("novedad: declara las fotos y manda ubicacion nula si no hubo lectura", async () => {

@@ -325,7 +325,11 @@ function Fichajes({ m }: { m: ModeloReporte }) {
 function detalleEscaneo(s: EscaneoReporte): string {
   const partes: string[] = [];
   if (s.distanciaM !== null) partes.push(`a ${Math.round(s.distanciaM)} m`);
-  partes.push(`precisión ${Math.round(s.precisionM)} m`);
+  if (s.precisionM !== null) {
+    partes.push(`precisión ${Math.round(s.precisionM)} m`);
+  }
+  if (s.origenUbicacion === "sin_gps") partes.push("sin GPS");
+  if (s.origenUbicacion === "previa") partes.push("ubicación previa");
   let texto = partes.join(", ");
   if (s.relojSospechoso) texto += ". Reloj sospechoso";
   return texto;

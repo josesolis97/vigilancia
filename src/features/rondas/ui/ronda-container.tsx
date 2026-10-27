@@ -13,16 +13,18 @@ import { useMemo, useRef, useState } from "react";
 
 import { crearUbicacionConGate } from "@/features/fichaje/application/ubicacion-port";
 import type {
-  CodigoUbicacion,
   UbicacionConGate,
+  UltimaPosicionPort,
 } from "@/features/fichaje/application/ubicacion-port";
 import { crearUbicacionNavegador } from "@/features/fichaje/infrastructure/ubicacion-navegador";
+import { ultimaPosicionLocal } from "@/features/fichaje/infrastructure/ultima-posicion-local";
 import { formatearHora } from "@/shared/tiempo/formato";
 import { Button } from "@/shared/ui/button";
 import { StatusBadge } from "@/shared/ui/status-badge";
 
 import type { RondaGuardia } from "../application/consultas-guardia";
 import {
+  ESPERA_GPS_ESCANEO_MS,
   leerPosicionParaEscaneo,
   type DatosEscaneo,
   type ResultadoEscaneo,
@@ -34,13 +36,6 @@ import { PuntosRonda } from "./puntos-ronda";
 import { ResultadoEscaneoVista } from "./resultado-escaneo";
 import { BarraProgreso, estaAbierta } from "./rondas-guardia";
 
-const MSG_UBICACION: Record<CodigoUbicacion, string> = {
-  permiso_denegado:
-    "Sin permiso de ubicación: habilitalo en el navegador. No se registró el escaneo.",
-  no_disponible: "No se pudo obtener la ubicación. No se registró el escaneo.",
-  timeout: "La ubicación tardó demasiado. No se registró el escaneo.",
-};
-
 type Fase =
   | { fase: "reposo" }
   | { fase: "camara" }
@@ -49,7 +44,7 @@ type Fase =
   | {
       fase: "resultado";
       resultado: Extract<ResultadoEscaneo, { ok: true }>;
-      precisionM: number;
+      precisionM: number | null;
     }
   | { fase: "encolado"; puntoNombre: string | null }
   | { fase: "error"; mensaje: string; reenviar?: DatosEscaneo };
@@ -63,6 +58,7 @@ type Props = {
   enviar: (datos: DatosEscaneo) => Promise<ResultadoEscaneo>;
   /** Inyectables para tests. */
   ubicacion?: UbicacionConGate;
+  ultima?: UltimaPosicionPort;
   fabrica?: FabricaEscaner;
 };
 
@@ -77,7 +73,12 @@ export function RondaContainer(props: Props) {
   const ubicacion = useMemo(
     () =>
       props.ubicacion ??
-      crearUbicacionConGate(crearUbicacionNavegador(), () => true),
+      crearUbicacionConGate(
+        crearUbicacionNavegador(undefined, {
+          esperaMs: ESPERA_GPS_ESCANEO_MS,
+        }),
+        () => true,
+      ),
     [props.ubicacion],
   );
   const enviando = useRef(false);
@@ -87,7 +88,8 @@ export function RondaContainer(props: Props) {
   const abierta = estaAbierta({ ...ronda, estado }, props.ahora);
   const etiqueta = etiquetaEstado(estado);
 
-  async function enviarDatos(datos: DatosEscaneo, precisionM: number) {
+  async function enviarDatos(datos: DatosEscaneo) {
+    const precisionM = datos.precisionM;
     setFase({ fase: "enviando" });
     const r = await props.enviar(datos);
     enviando.current = false;
@@ -128,7 +130,10 @@ export function RondaContainer(props: Props) {
     }
     enviando.current = true;
     setFase({ fase: "leyendo" });
-    const lectura = await leerPosicionParaEscaneo(ubicacion);
+    const lectura = await leerPosicionParaEscaneo(ubicacion, {
+      precisionMaxM: props.precisionMaxM,
+      ultima: props.ultima ?? ultimaPosicionLocal,
+    });
     if (lectura.estado === "sin_turno") {
       enviando.current = false;
       return setFase({
@@ -136,22 +141,13 @@ export function RondaContainer(props: Props) {
         mensaje: "Necesitás un turno abierto para escanear. Fichá tu ingreso.",
       });
     }
-    if (lectura.estado === "error_ubicacion") {
-      enviando.current = false;
-      return setFase({ fase: "error", mensaje: MSG_UBICACION[lectura.codigo] });
-    }
-    await enviarDatos(
-      {
-        id: crypto.randomUUID(),
-        qrToken: token,
-        rondaEjecucionId: ronda.id,
-        lat: lectura.posicion.lat,
-        lng: lectura.posicion.lng,
-        precisionM: lectura.posicion.precisionM,
-        dispositivoEn: new Date().toISOString(),
-      },
-      lectura.posicion.precisionM,
-    );
+    await enviarDatos({
+      id: crypto.randomUUID(),
+      qrToken: token,
+      rondaEjecucionId: ronda.id,
+      ...lectura.ubicacion,
+      dispositivoEn: new Date().toISOString(),
+    });
   }
 
   const ocupado = fase.fase === "leyendo" || fase.fase === "enviando";
@@ -232,9 +228,7 @@ export function RondaContainer(props: Props) {
               <Button
                 type="button"
                 size="touch"
-                onClick={() =>
-                  void enviarDatos(fase.reenviar!, fase.reenviar!.precisionM)
-                }
+                onClick={() => void enviarDatos(fase.reenviar!)}
               >
                 Reintentar envío
               </Button>

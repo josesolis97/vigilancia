@@ -1,11 +1,26 @@
 {
-  "descripcion": "Escenarios compartidos TS <-> SQL (registrar_escaneo). Objetivo O con puntos A(orden 1), B(2), C(3) en el plan; D (mismo objetivo, fuera del plan); OTRO (otro objetivo asignado al guardia). Radio 30 m, ventana 10 min + tolerancia 5 min (cierra a +15), precision maxima 50 m, turno abierto en O salvo que se indique.",
+  "descripcion": "Escenarios compartidos TS <-> SQL (registrar_escaneo). Objetivo O con puntos A(orden 1), B(2), C(3) en el plan; D (mismo objetivo, fuera del plan); OTRO (otro objetivo asignado al guardia). Radio 30 m, ventana 10 min + tolerancia 5 min (cierra a +15), precision maxima 50 m, turno abierto en O salvo que se indique. Casos con 'interior': el punto es interior (subsuelo) solo en ese caso. 'origen' de la ubicacion: actual (default), previa (con edadUbicacionMin) o sin_gps (sin coordenadas).",
   "puntos": {
-    "A": { "lat": 0, "lng": 0 },
-    "B": { "lat": 0, "lng": 0.01 },
-    "C": { "lat": 0, "lng": 0.02 },
-    "D": { "lat": 0, "lng": 0.03 },
-    "OTRO": { "lat": 0, "lng": 0.04 }
+    "A": {
+      "lat": 0,
+      "lng": 0
+    },
+    "B": {
+      "lat": 0,
+      "lng": 0.01
+    },
+    "C": {
+      "lat": 0,
+      "lng": 0.02
+    },
+    "D": {
+      "lat": 0,
+      "lng": 0.03
+    },
+    "OTRO": {
+      "lat": 0,
+      "lng": 0.04
+    }
   },
   "metrosPorGradoLat": 111194.93,
   "radioM": 30,
@@ -22,7 +37,11 @@
         "precisionM": 10,
         "minDesdeInicio": 5
       },
-      "esperado": { "valido": true, "motivos": [], "distanciaM": 12 }
+      "esperado": {
+        "valido": true,
+        "motivos": [],
+        "distanciaM": 12
+      }
     },
     {
       "nombre": "29 m dentro del radio es valido",
@@ -33,7 +52,11 @@
         "precisionM": 10,
         "minDesdeInicio": 5
       },
-      "esperado": { "valido": true, "motivos": [], "distanciaM": 29 }
+      "esperado": {
+        "valido": true,
+        "motivos": [],
+        "distanciaM": 29
+      }
     },
     {
       "nombre": "31 m es fuera_de_radio",
@@ -74,7 +97,11 @@
         "precisionM": 50,
         "minDesdeInicio": 5
       },
-      "esperado": { "valido": true, "motivos": [], "distanciaM": 10 }
+      "esperado": {
+        "valido": true,
+        "motivos": [],
+        "distanciaM": 10
+      }
     },
     {
       "nombre": "a +15 min (ventana + tolerancia) es valido",
@@ -85,7 +112,11 @@
         "precisionM": 10,
         "minDesdeInicio": 15
       },
-      "esperado": { "valido": true, "motivos": [], "distanciaM": 5 }
+      "esperado": {
+        "valido": true,
+        "motivos": [],
+        "distanciaM": 5
+      }
     },
     {
       "nombre": "exactamente en el inicio de la ventana es valido",
@@ -96,7 +127,11 @@
         "precisionM": 10,
         "minDesdeInicio": 0
       },
-      "esperado": { "valido": true, "motivos": [], "distanciaM": 5 }
+      "esperado": {
+        "valido": true,
+        "motivos": [],
+        "distanciaM": 5
+      }
     },
     {
       "nombre": "a +16 min es fuera_de_ventana",
@@ -153,7 +188,11 @@
         "precisionM": 10,
         "minDesdeInicio": 6
       },
-      "esperado": { "valido": true, "motivos": [], "distanciaM": 5 }
+      "esperado": {
+        "valido": true,
+        "motivos": [],
+        "distanciaM": 5
+      }
     },
     {
       "nombre": "orden no obligatorio: C primero es valido",
@@ -164,7 +203,11 @@
         "precisionM": 10,
         "minDesdeInicio": 5
       },
-      "esperado": { "valido": true, "motivos": [], "distanciaM": 5 }
+      "esperado": {
+        "valido": true,
+        "motivos": [],
+        "distanciaM": 5
+      }
     },
     {
       "nombre": "reescaneo de un punto ya contado es duplicado_punto",
@@ -208,7 +251,11 @@
         "precisionM": 10,
         "minDesdeInicio": 5
       },
-      "esperado": { "valido": false, "motivos": ["sin_turno"], "distanciaM": 5 }
+      "esperado": {
+        "valido": false,
+        "motivos": ["sin_turno"],
+        "distanciaM": 5
+      }
     },
     {
       "nombre": "punto de otro objetivo es objetivo_incorrecto",
@@ -268,6 +315,135 @@
         "valido": false,
         "motivos": ["fuera_de_radio", "fuera_de_ventana", "precision_baja"],
         "distanciaM": 31
+      }
+    },
+    {
+      "nombre": "interior sin GPS es valido",
+      "ordenObligatorio": false,
+      "interior": true,
+      "escaneo": {
+        "punto": "A",
+        "origen": "sin_gps",
+        "minDesdeInicio": 5
+      },
+      "esperado": {
+        "valido": true,
+        "motivos": [],
+        "distanciaM": null
+      }
+    },
+    {
+      "nombre": "interior con ubicacion lejana e imprecisa es valido (distancia informativa)",
+      "ordenObligatorio": false,
+      "interior": true,
+      "escaneo": {
+        "punto": "A",
+        "norteM": 500,
+        "precisionM": 900,
+        "minDesdeInicio": 5
+      },
+      "esperado": {
+        "valido": true,
+        "motivos": [],
+        "distanciaM": 500
+      }
+    },
+    {
+      "nombre": "interior con ubicacion previa vencida es valido",
+      "ordenObligatorio": false,
+      "interior": true,
+      "escaneo": {
+        "punto": "A",
+        "origen": "previa",
+        "edadUbicacionMin": 40,
+        "norteM": 12,
+        "precisionM": 10,
+        "minDesdeInicio": 5
+      },
+      "esperado": {
+        "valido": true,
+        "motivos": [],
+        "distanciaM": 12
+      }
+    },
+    {
+      "nombre": "interior sin GPS fuera de ventana sigue siendo fuera_de_ventana",
+      "ordenObligatorio": false,
+      "interior": true,
+      "escaneo": {
+        "punto": "A",
+        "origen": "sin_gps",
+        "minDesdeInicio": 20
+      },
+      "esperado": {
+        "valido": false,
+        "motivos": ["fuera_de_ventana"],
+        "distanciaM": null
+      }
+    },
+    {
+      "nombre": "exterior sin GPS es sin_ubicacion",
+      "ordenObligatorio": false,
+      "escaneo": {
+        "punto": "A",
+        "origen": "sin_gps",
+        "minDesdeInicio": 5
+      },
+      "esperado": {
+        "valido": false,
+        "motivos": ["sin_ubicacion"],
+        "distanciaM": null
+      }
+    },
+    {
+      "nombre": "exterior con ubicacion previa de 10 min dentro del radio es valido",
+      "ordenObligatorio": false,
+      "escaneo": {
+        "punto": "A",
+        "origen": "previa",
+        "edadUbicacionMin": 10,
+        "norteM": 12,
+        "precisionM": 10,
+        "minDesdeInicio": 5
+      },
+      "esperado": {
+        "valido": true,
+        "motivos": [],
+        "distanciaM": 12
+      }
+    },
+    {
+      "nombre": "exterior con ubicacion previa de 10 min lejos es fuera_de_radio",
+      "ordenObligatorio": false,
+      "escaneo": {
+        "punto": "A",
+        "origen": "previa",
+        "edadUbicacionMin": 10,
+        "norteM": 200,
+        "precisionM": 10,
+        "minDesdeInicio": 5
+      },
+      "esperado": {
+        "valido": false,
+        "motivos": ["fuera_de_radio"],
+        "distanciaM": 200
+      }
+    },
+    {
+      "nombre": "exterior con ubicacion previa de 25 min es ubicacion_vencida",
+      "ordenObligatorio": false,
+      "escaneo": {
+        "punto": "A",
+        "origen": "previa",
+        "edadUbicacionMin": 25,
+        "norteM": 12,
+        "precisionM": 10,
+        "minDesdeInicio": 5
+      },
+      "esperado": {
+        "valido": false,
+        "motivos": ["ubicacion_vencida"],
+        "distanciaM": 12
       }
     }
   ],

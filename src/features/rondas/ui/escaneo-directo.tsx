@@ -6,25 +6,20 @@ import { useEffect, useMemo, useRef, useState } from "react";
 
 import {
   crearUbicacionConGate,
-  type CodigoUbicacion,
   type UbicacionConGate,
+  type UltimaPosicionPort,
 } from "@/features/fichaje/application/ubicacion-port";
 import { crearUbicacionNavegador } from "@/features/fichaje/infrastructure/ubicacion-navegador";
+import { ultimaPosicionLocal } from "@/features/fichaje/infrastructure/ultima-posicion-local";
 import { Button } from "@/shared/ui/button";
 
 import {
+  ESPERA_GPS_ESCANEO_MS,
   leerPosicionParaEscaneo,
   type DatosEscaneo,
   type ResultadoEscaneo,
 } from "../application/escanear";
 import { ResultadoEscaneoVista } from "./resultado-escaneo";
-
-const MSG_UBICACION: Record<CodigoUbicacion, string> = {
-  permiso_denegado:
-    "Sin permiso de ubicación: habilitalo en el navegador. No se registró el escaneo.",
-  no_disponible: "No se pudo obtener la ubicación. No se registró el escaneo.",
-  timeout: "La ubicación tardó demasiado. No se registró el escaneo.",
-};
 
 type Fase =
   | { fase: "leyendo" }
@@ -32,7 +27,7 @@ type Fase =
   | {
       fase: "resultado";
       resultado: Extract<ResultadoEscaneo, { ok: true }>;
-      precisionM: number;
+      precisionM: number | null;
     }
   | { fase: "encolado"; puntoNombre: string | null }
   | { fase: "error"; mensaje: string; reintentable: boolean };
@@ -53,19 +48,27 @@ export function EscaneoDirecto({
   enviar,
   precisionMaxM,
   ubicacion,
+  ultima = ultimaPosicionLocal,
   onIr,
 }: {
   token: string;
   enviar: (datos: DatosEscaneo) => Promise<ResultadoEscaneo>;
   precisionMaxM: number;
   ubicacion?: UbicacionConGate;
+  ultima?: UltimaPosicionPort;
   onIr?: (ruta: string) => void;
 }) {
   const router = useRouter();
   const ir = onIr ?? ((ruta: string) => router.push(ruta));
   const gate = useMemo(
     () =>
-      ubicacion ?? crearUbicacionConGate(crearUbicacionNavegador(), () => true),
+      ubicacion ??
+      crearUbicacionConGate(
+        crearUbicacionNavegador(undefined, {
+          esperaMs: ESPERA_GPS_ESCANEO_MS,
+        }),
+        () => true,
+      ),
     [ubicacion],
   );
   const [fase, setFase] = useState<Fase>({ fase: "leyendo" });
@@ -73,7 +76,10 @@ export function EscaneoDirecto({
 
   async function registrar(nuevoIntento: boolean) {
     setFase({ fase: "leyendo" });
-    const lectura = await leerPosicionParaEscaneo(gate);
+    const lectura = await leerPosicionParaEscaneo(gate, {
+      precisionMaxM,
+      ultima,
+    });
     if (lectura.estado === "sin_turno") {
       return setFase({
         fase: "error",
@@ -81,21 +87,12 @@ export function EscaneoDirecto({
         reintentable: false,
       });
     }
-    if (lectura.estado === "error_ubicacion") {
-      return setFase({
-        fase: "error",
-        mensaje: MSG_UBICACION[lectura.codigo],
-        reintentable: true,
-      });
-    }
     setFase({ fase: "enviando" });
     const r = await enviar({
       id: uuidDe(token, nuevoIntento),
       qrToken: token,
       rondaEjecucionId: null,
-      lat: lectura.posicion.lat,
-      lng: lectura.posicion.lng,
-      precisionM: lectura.posicion.precisionM,
+      ...lectura.ubicacion,
       dispositivoEn: new Date().toISOString(),
     });
     if (!r.ok && r.motivo === "encolado") {
@@ -114,7 +111,7 @@ export function EscaneoDirecto({
     setFase({
       fase: "resultado",
       resultado: r,
-      precisionM: lectura.posicion.precisionM,
+      precisionM: lectura.ubicacion.precisionM,
     });
   }
 

@@ -8,6 +8,7 @@ import type { TurnoActual } from "@/features/fichaje/application/consultas";
 import { FormularioNovedad } from "@/features/novedades/ui/formulario-novedad";
 import type { TipoElegible } from "@/features/novedades/application/consultas";
 import type { RondaGuardia } from "@/features/rondas/application/consultas-guardia";
+import { ESPERA_GPS_ESCANEO_MS } from "@/features/rondas/application/escanear";
 import { EscaneoDirecto } from "@/features/rondas/ui/escaneo-directo";
 import { RondaContainer } from "@/features/rondas/ui/ronda-container";
 import { Skeleton } from "@/shared/ui/skeleton";
@@ -33,15 +34,18 @@ function Cargando() {
 }
 
 /** Gate de GPS (R3.5) alimentado por el turno conocido + los fichajes en cola. */
-function useGate(turnoBase: TurnoActual | null) {
+function useGate(turnoBase: TurnoActual | null, esperaMs?: number) {
   const { cola } = useCola();
   return useMemo(
     () =>
-      crearGateOffline(crearUbicacionNavegador(), () => ({
-        base: turnoBase,
-        items: cola?.estado().items ?? [],
-      })),
-    [cola, turnoBase],
+      crearGateOffline(
+        crearUbicacionNavegador(undefined, { esperaMs }),
+        () => ({
+          base: turnoBase,
+          items: cola?.estado().items ?? [],
+        }),
+      ),
+    [cola, turnoBase, esperaMs],
   );
 }
 
@@ -85,7 +89,7 @@ type PropsRonda = {
 
 export function RondaConCola({ turnoBase, ...props }: PropsRonda) {
   const { cola, cargada, estado, inicio } = useCola();
-  const gate = useGate(turnoBase);
+  const gate = useGate(turnoBase, ESPERA_GPS_ESCANEO_MS);
   const puntos = useMemo(() => inicio?.puntos ?? [], [inicio]);
   const ronda = useMemo(
     () => marcarPuntosEnCola(props.ronda, estado.items, puntos),
@@ -114,7 +118,7 @@ export function EscaneoConCola({
   turnoBase: TurnoActual | null;
 }) {
   const { cola, cargada, inicio } = useCola();
-  const gate = useGate(turnoBase);
+  const gate = useGate(turnoBase, ESPERA_GPS_ESCANEO_MS);
   if (!cargada || !cola) return <Cargando />;
   return (
     <EscaneoDirecto

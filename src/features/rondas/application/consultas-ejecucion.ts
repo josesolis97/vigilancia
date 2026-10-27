@@ -40,7 +40,7 @@ export async function obtenerEjecucion(
     supabase
       .from("escaneo")
       .select(
-        "id, punto_control_id, qr_token_leido, guardia_id, dispositivo_en, servidor_en, precision_m, distancia_m, valido, motivos, reloj_sospechoso",
+        "id, punto_control_id, qr_token_leido, guardia_id, dispositivo_en, servidor_en, precision_m, distancia_m, valido, motivos, reloj_sospechoso, origen_ubicacion, ubicacion_en",
       )
       .eq("ronda_ejecucion_id", id)
       .order("seq"),
@@ -73,6 +73,8 @@ export async function obtenerEjecucion(
     valido: f.valido,
     motivos: f.motivos as MotivoInvalido[],
     relojSospechoso: f.reloj_sospechoso,
+    origenUbicacion: f.origen_ubicacion,
+    ubicacionEn: f.ubicacion_en,
   }));
   return {
     id: e.id,

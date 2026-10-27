@@ -1,5 +1,17 @@
 export type Posicion = { lat: number; lng: number; precisionM: number };
 
+/** Lectura con su hora (ISO): la ultima posicion conocida del dispositivo. */
+export type PosicionFechada = Posicion & { en: string };
+
+/**
+ * Ultima lectura puntual guardada en el dispositivo, para usarla de respaldo donde no hay
+ * GPS (subsuelos). No es seguimiento: solo se recuerda la lectura que ya se hizo (R3.5).
+ */
+export interface UltimaPosicionPort {
+  leer(): PosicionFechada | null;
+  guardar(p: PosicionFechada): void;
+}
+
 /** Puerto de ubicacion: SOLO lecturas puntuales, nunca seguimiento continuo (R3.5). */
 export interface UbicacionPort {
   posicionPuntual(): Promise<Posicion>;

@@ -12,6 +12,8 @@ export type MotivoInvalido =
   | "punto_ajeno"
   | "fuera_de_radio"
   | "precision_baja"
+  | "sin_ubicacion"
+  | "ubicacion_vencida"
   | "fuera_de_ventana"
   | "duplicado_punto"
   | "orden_incorrecto";
@@ -22,7 +24,21 @@ export type PuntoLeido = {
   lat: number;
   lng: number;
   radioM: number;
+  /** Subsuelo/sotano: el QR prueba la presencia; la ubicacion no invalida el escaneo. */
+  interior?: boolean;
 };
+
+/** Antiguedad maxima de una ubicacion `previa` (espejo del literal en registrar_escaneo). */
+export const ANTIGUEDAD_UBICACION_MAX_MIN = 20;
+
+/**
+ * Ubicacion que acompana al escaneo: la lectura de este escaneo (`actual`, el default), la
+ * ultima lectura buena del dispositivo (`previa`, con su hora) o ninguna (`sin_gps`).
+ */
+export type UbicacionLeida =
+  | { origen?: "actual"; lat: number; lng: number; precisionM: number }
+  | { origen: "previa"; lat: number; lng: number; precisionM: number; en: Date }
+  | { origen: "sin_gps" };
 
 export type EjecucionValidable = {
   objetivoId: string;
@@ -43,7 +59,7 @@ export type EntradaEscaneo = {
   ejecucion: EjecucionValidable | null;
   /** Puntos de la ejecucion ya contados con escaneos validos. */
   puntosContados: string[];
-  ubicacion: { lat: number; lng: number; precisionM: number };
+  ubicacion: UbicacionLeida;
   dispositivoEn: Date;
   /**
    * Hora del reloj del dispositivo al ENVIAR (no al capturar). Con la cola offline un escaneo
@@ -62,6 +78,12 @@ export type ResultadoValidacion = {
   distanciaM: number | null;
   relojSospechoso: boolean;
 };
+
+/** Mas vieja que el limite, o del futuro (mas de 1 min de tolerancia). */
+function ubicacionVencida(en: Date, dispositivoEn: Date): boolean {
+  const edadMs = dispositivoEn.getTime() - en.getTime();
+  return edadMs > ANTIGUEDAD_UBICACION_MAX_MIN * 60_000 || edadMs < -60_000;
+}
 
 export function validarEscaneo(e: EntradaEscaneo): ResultadoValidacion {
   const relojDispositivo = e.enviadoEn ?? e.dispositivoEn;
@@ -85,9 +107,18 @@ export function validarEscaneo(e: EntradaEscaneo): ResultadoValidacion {
   else if (e.turnoObjetivoId !== punto.objetivoId)
     motivos.push("objetivo_incorrecto");
 
-  const distanciaM = distanciaHaversineM(e.ubicacion, punto);
-  if (distanciaM > punto.radioM) motivos.push("fuera_de_radio");
-  if (e.ubicacion.precisionM > e.precisionMaxM) motivos.push("precision_baja");
+  const u = e.ubicacion;
+  const distanciaM =
+    u.origen === "sin_gps" ? null : distanciaHaversineM(u, punto);
+  if (!punto.interior) {
+    if (u.origen === "sin_gps") motivos.push("sin_ubicacion");
+    else if (u.origen === "previa" && ubicacionVencida(u.en, e.dispositivoEn)) {
+      motivos.push("ubicacion_vencida");
+    } else {
+      if (distanciaM! > punto.radioM) motivos.push("fuera_de_radio");
+      if (u.precisionM > e.precisionMaxM) motivos.push("precision_baja");
+    }
+  }
 
   if (!ejecucion) {
     motivos.push("fuera_de_ventana");

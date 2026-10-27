@@ -6,12 +6,14 @@ import { toast } from "sonner";
 
 import { Button } from "@/shared/ui/button";
 import { Campo } from "@/shared/ui/campo";
+import { Label } from "@/shared/ui/label";
 
 import {
   crearObjetivo,
   crearPunto,
   type EstadoFormulario,
 } from "../application/acciones";
+import { BotonUbicacionTelefono } from "./boton-ubicacion-telefono";
 
 const inicial: EstadoFormulario = { errores: {}, mensaje: null };
 const MENSAJE_PUNTO_CREADO = "Punto creado.";
@@ -57,6 +59,7 @@ export function FormularioObjetivo() {
           inputMode="decimal"
         />
       </div>
+      <BotonUbicacionTelefono />
       <div className="flex justify-end pt-2">
         <Button type="submit" disabled={pendiente}>
           {pendiente ? (
@@ -105,6 +108,9 @@ export function FormularioPunto({ objetivoId }: { objetivoId: string }) {
           inputMode="decimal"
           required
         />
+        <div className="sm:col-span-2">
+          <BotonUbicacionTelefono />
+        </div>
         <Campo
           nombre="radio_m"
           etiqueta="Radio (m)"
@@ -119,6 +125,21 @@ export function FormularioPunto({ objetivoId }: { objetivoId: string }) {
           error={estado.errores.orden_sugerido}
           inputMode="numeric"
         />
+      </div>
+      <div className="flex items-start gap-3">
+        <input
+          id="interior"
+          name="interior"
+          type="checkbox"
+          className="accent-primary mt-0.5 size-4"
+        />
+        <div className="space-y-0.5">
+          <Label htmlFor="interior">Interior (subsuelo o sótano)</Label>
+          <p className="text-muted-foreground text-xs">
+            Sin señal de GPS: el escaneo del QR vale aunque el teléfono no tenga
+            ubicación o esté lejos.
+          </p>
+        </div>
       </div>
       <div className="flex justify-end pt-2">
         <Button type="submit" disabled={pendiente}>

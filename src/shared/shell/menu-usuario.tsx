@@ -29,6 +29,20 @@ type Props = {
   cerrarSesion: () => Promise<void>;
 };
 
+/**
+ * Al cerrar sesion se borra lo que la app guardo en localStorage (prefijo `vigilancia:`,
+ * p. ej. la ultima posicion del telefono): el proximo usuario del dispositivo no lo hereda.
+ */
+function borrarDatosLocales() {
+  try {
+    for (const clave of Object.keys(localStorage)) {
+      if (clave.startsWith("vigilancia:")) localStorage.removeItem(clave);
+    }
+  } catch {
+    // Sin almacenamiento disponible no hay nada que borrar.
+  }
+}
+
 export function MenuUsuario({
   nombre,
   rol,
@@ -65,7 +79,7 @@ export function MenuUsuario({
             <KeyRound className="size-4" /> Cambiar contraseña
           </Link>
         </DropdownMenuItem>
-        <form action={cerrarSesion}>
+        <form action={cerrarSesion} onSubmit={borrarDatosLocales}>
           <DropdownMenuItem asChild>
             <button type="submit" className="w-full cursor-pointer">
               <LogOut className="size-4" /> Cerrar sesión

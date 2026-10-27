@@ -9,7 +9,7 @@ import { textoMotivo, tituloResultado } from "../domain/motivos";
 type Props = {
   resultado: Extract<ResultadoEscaneo, { ok: true }>;
   /** Datos de la lectura, para explicar la precision. */
-  precisionM?: number;
+  precisionM?: number | null;
   precisionMaxM?: number;
   onSiguiente: () => void;
   onReintentar: () => void;
@@ -56,11 +56,14 @@ export function ResultadoEscaneoVista({
           {r.puntoNombre && (
             <p className="text-lg font-semibold">{r.puntoNombre}</p>
           )}
-          {r.distanciaM !== null && (
-            <p className="text-muted-foreground text-base tabular-nums">
-              Distancia al punto: {Math.round(r.distanciaM)} m
-            </p>
-          )}
+          {/* En un punto interior un escaneo valido puede venir con una ubicacion lejana:
+              no se muestra, solo confundiria. */}
+          {r.distanciaM !== null &&
+            (!r.valido || r.radioM === null || r.distanciaM <= r.radioM) && (
+              <p className="text-muted-foreground text-base tabular-nums">
+                Distancia al punto: {Math.round(r.distanciaM)} m
+              </p>
+            )}
         </div>
       </div>
 

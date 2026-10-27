@@ -27,6 +27,7 @@ import { cn } from "@/shared/lib/utils";
 import {
   asignarGuardia,
   cambiarActivo,
+  cambiarInterior,
   quitarGuardia,
   regenerarToken,
 } from "../application/acciones";
@@ -130,7 +131,12 @@ export function DetalleObjetivo({
                 {puntos.map((p) => (
                   <TableRow key={p.id}>
                     <TableCell className="px-4 font-medium">
-                      {p.nombre}
+                      <div className="flex flex-wrap items-center gap-2">
+                        {p.nombre}
+                        {p.interior && (
+                          <StatusBadge tono="info">Interior</StatusBadge>
+                        )}
+                      </div>
                     </TableCell>
                     <TableCell className="text-muted-foreground hidden font-mono text-xs sm:table-cell">
                       {p.lat}, {p.lng}
@@ -178,6 +184,22 @@ export function DetalleObjetivo({
                               Reactivar
                             </BotonAccion>
                           )}
+                          <BotonAccion
+                            accion={cambiarInterior.bind(
+                              null,
+                              p.id,
+                              !p.interior,
+                              o,
+                            )}
+                            mensajeExito={
+                              p.interior
+                                ? "El punto vuelve a exigir ubicación."
+                                : "Punto marcado como interior: vale sin GPS."
+                            }
+                            tamano="xs"
+                          >
+                            {p.interior ? "Quitar interior" : "Marcar interior"}
+                          </BotonAccion>
                           <BotonConfirmar
                             accion={regenerarToken.bind(null, p.id, o)}
                             titulo={`¿Regenerar el QR de "${p.nombre}"?`}

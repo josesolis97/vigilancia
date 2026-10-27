@@ -87,12 +87,15 @@ sondas() {
     20261022000200) T novedad; F registrar_novedad; F corregir_novedad ;;
     20261022000300) T novedad_adjunto; F registrar_adjunto; F puede_subir_adjunto; BUCKET novedades; POL_STORAGE novedades_select ;;
     20261022000400)
-      echo "exists(select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and p.proname = 'registrar_escaneo' and p.pronargs = 8)"
+      echo "exists(select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and p.proname = 'registrar_escaneo' and p.pronargs >= 8)"
       echo "not exists(select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and p.proname = 'registrar_escaneo' and p.pronargs = 7)" ;;
     20261023000100) T panel_guardias_en_turno; T panel_rondas_hoy; T panel_novedades_recientes; T panel_escaneos_invalidos_hoy ;;
     20261023000200) PUB novedad; PUB escaneo; PUB fichaje; PUB ronda_ejecucion ;;
     20261024000100) F listar_usuarios; F proteger_ultimo_admin; COL perfil debe_cambiar_clave ;;
     20261024000200) T panel_fichajes; F fichaje_vigente; COL fichaje motivo_correccion ;;
+    20261027000100)
+      COL punto_control interior; COL escaneo origen_ubicacion; COL escaneo ubicacion_en
+      echo "exists(select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and p.proname = 'registrar_escaneo' and p.pronargs = 10)" ;;
     *) return 0 ;;
   esac
 }

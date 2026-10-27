@@ -55,6 +55,8 @@ function montar(pathname: string, inicio: InicioOffline | null) {
   const cola = {
     estado: () => ESTADO_VACIO,
     encolarFichaje: vi.fn(),
+    encolarEscaneo: vi.fn(async () => ({ id: "item-1" })),
+    enviarYEsperar: vi.fn(async () => ({ tipo: "pendiente" })),
   } as unknown as ColaCliente;
   const valor: ValorCola = {
     cola,
@@ -137,6 +139,8 @@ describe("VistaOffline (R6.1: la app carga y opera sin red)", () => {
         hidden: true,
       }),
     ).toBeInTheDocument();
+    // Sin red ni GPS (subsuelo): el escaneo igual queda guardado en el dispositivo.
+    expect(await screen.findByText("Escaneo guardado")).toBeInTheDocument();
   });
 
   it("el escaneo sin turno no toca el GPS: pide fichar el ingreso (R3.5)", async () => {

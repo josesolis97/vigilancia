@@ -5,7 +5,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   UbicacionError,
   crearUbicacionConGate,
+  type PosicionFechada,
   type UbicacionPort,
+  type UltimaPosicionPort,
 } from "@/features/fichaje/application/ubicacion-port";
 
 import type { DatosEscaneo, ResultadoEscaneo } from "../application/escanear";
@@ -28,9 +30,21 @@ const ok = (extra: object = {}) =>
     ...extra,
   }) as ResultadoEscaneo;
 
+/** Ultima posicion en memoria: cada test arranca sin posicion previa. */
+function memoria(inicial: PosicionFechada | null = null): UltimaPosicionPort {
+  let valor = inicial;
+  return {
+    leer: () => valor,
+    guardar: (p) => {
+      valor = p;
+    },
+  };
+}
+
 function montar(
   opciones: {
     enviar?: (d: DatosEscaneo) => Promise<ResultadoEscaneo>;
+    ultima?: UltimaPosicionPort;
     turno?: boolean;
     posicion?: () => Promise<{ lat: number; lng: number; precisionM: number }>;
     onIr?: (ruta: string) => void;
@@ -50,6 +64,7 @@ function montar(
         () => opciones.turno ?? true,
       )}
       precisionMaxM={50}
+      ultima={opciones.ultima ?? memoria()}
       onIr={onIr}
     />,
   );
@@ -101,16 +116,41 @@ describe("EscaneoDirecto (/q/[token])", () => {
     expect(enviar).not.toHaveBeenCalled();
   });
 
-  it("sin permiso de ubicacion informa y no envia", async () => {
+  it("sin ubicacion igual envia el escaneo como sin_gps (subsuelo)", async () => {
     const { enviar } = montar({
       posicion: async () => {
         throw new UbicacionError("permiso_denegado");
       },
     });
-    expect(await screen.findByRole("alert")).toHaveTextContent(
-      /permiso de ubicación/i,
+    expect(await screen.findByText("Punto registrado")).toBeInTheDocument();
+    expect(enviar).toHaveBeenCalledWith(
+      expect.objectContaining({
+        origenUbicacion: "sin_gps",
+        lat: null,
+        lng: null,
+        precisionM: null,
+      }),
     );
-    expect(enviar).not.toHaveBeenCalled();
+  });
+
+  it("sin ubicacion usa la ultima posicion reciente del telefono", async () => {
+    const en = new Date(Date.now() - 5 * 60_000).toISOString();
+    const { enviar } = montar({
+      posicion: async () => {
+        throw new UbicacionError("timeout");
+      },
+      ultima: memoria({ lat: 3, lng: 4, precisionM: 6, en }),
+    });
+    expect(await screen.findByText("Punto registrado")).toBeInTheDocument();
+    expect(enviar).toHaveBeenCalledWith(
+      expect.objectContaining({
+        origenUbicacion: "previa",
+        lat: 3,
+        lng: 4,
+        precisionM: 6,
+        ubicacionEn: en,
+      }),
+    );
   });
 
   it("un fallo de envio ofrece reintentar", async () => {

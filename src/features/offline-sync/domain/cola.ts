@@ -18,9 +18,13 @@ export type PayloadEscaneo = {
   qrToken: string;
   /** Ronda elegida por el guardia; null = que el servidor la resuelva. */
   rondaEjecucionId: string | null;
-  lat: number;
-  lng: number;
-  precisionM: number;
+  /** null solo con origen `sin_gps`. */
+  lat: number | null;
+  lng: number | null;
+  precisionM: number | null;
+  /** Ausente en items encolados por versiones viejas: `actual`. */
+  origenUbicacion?: "actual" | "previa" | "sin_gps";
+  ubicacionEn?: string | null;
 };
 
 export type PayloadNovedad = {

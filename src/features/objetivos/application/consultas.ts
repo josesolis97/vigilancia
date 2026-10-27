@@ -18,6 +18,7 @@ export type Punto = {
   orden_sugerido: number | null;
   qr_token: string;
   activo: boolean;
+  interior: boolean;
 };
 
 export type Guardia = { id: string; nombre: string };
@@ -42,7 +43,9 @@ export async function obtenerDetalleObjetivo(id: string) {
       .maybeSingle(),
     supabase
       .from("punto_control")
-      .select("id, nombre, lat, lng, radio_m, orden_sugerido, qr_token, activo")
+      .select(
+        "id, nombre, lat, lng, radio_m, orden_sugerido, qr_token, activo, interior",
+      )
       .eq("objetivo_id", id)
       .order("orden_sugerido", { nullsFirst: false })
       .order("nombre"),

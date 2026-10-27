@@ -63,6 +63,8 @@ export function crearEnviarEscaneo(
       lat: d.lat,
       lng: d.lng,
       precisionM: d.precisionM,
+      origenUbicacion: d.origenUbicacion,
+      ubicacionEn: d.ubicacionEn,
       dispositivoEn: d.dispositivoEn,
     });
     const r = await cola.enviarYEsperar(item.id);

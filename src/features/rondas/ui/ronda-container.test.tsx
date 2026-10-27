@@ -5,7 +5,9 @@ import { describe, expect, it, vi } from "vitest";
 import {
   UbicacionError,
   crearUbicacionConGate,
+  type PosicionFechada,
   type UbicacionPort,
+  type UltimaPosicionPort,
 } from "@/features/fichaje/application/ubicacion-port";
 
 import type { RondaGuardia } from "../application/consultas-guardia";
@@ -44,9 +46,21 @@ const valido = (extra: Partial<Extract<ResultadoEscaneo, { ok: true }>> = {}) =>
     ...extra,
   }) as ResultadoEscaneo;
 
+/** Ultima posicion en memoria: cada test arranca sin posicion previa. */
+function memoria(inicial: PosicionFechada | null = null): UltimaPosicionPort {
+  let valor = inicial;
+  return {
+    leer: () => valor,
+    guardar: (p) => {
+      valor = p;
+    },
+  };
+}
+
 function montar(
   opciones: {
     ronda?: RondaGuardia;
+    ultima?: UltimaPosicionPort;
     enviar?: (d: DatosEscaneo) => Promise<ResultadoEscaneo>;
     turno?: boolean;
     posicion?: () => Promise<{ lat: number; lng: number; precisionM: number }>;
@@ -70,6 +84,7 @@ function montar(
       precisionMaxM={50}
       enviar={enviar}
       ubicacion={crearUbicacionConGate(puerto, () => opciones.turno ?? true)}
+      ultima={opciones.ultima ?? memoria()}
       fabrica={fabrica}
     />,
   );
@@ -152,7 +167,7 @@ describe("RondaContainer", () => {
     expect(enviar).not.toHaveBeenCalled();
   });
 
-  it("sin permiso de ubicacion informa y no envia", async () => {
+  it("sin ubicacion igual envia el escaneo como sin_gps (subsuelo)", async () => {
     const { enviar, leer } = montar({
       posicion: async () => {
         throw new UbicacionError("permiso_denegado");
@@ -160,10 +175,39 @@ describe("RondaContainer", () => {
     });
     await abrirCamara();
     leer(TOKEN);
-    expect(await screen.findByRole("alert")).toHaveTextContent(
-      /permiso de ubicación/i,
+    expect(await screen.findByText("Punto registrado")).toBeInTheDocument();
+    expect(enviar).toHaveBeenCalledWith(
+      expect.objectContaining({
+        origenUbicacion: "sin_gps",
+        lat: null,
+        lng: null,
+        precisionM: null,
+      }),
     );
-    expect(enviar).not.toHaveBeenCalled();
+  });
+
+  it("sin ubicacion usa la posicion del escaneo anterior (hasta 20 min)", async () => {
+    const posiciones = [
+      async () => ({ lat: -34.6, lng: -58.4, precisionM: 9 }),
+      async () => {
+        throw new UbicacionError("timeout");
+      },
+    ];
+    let n = 0;
+    const { enviar, leer } = montar({ posicion: () => posiciones[n++]() });
+    await abrirCamara();
+    leer(TOKEN);
+    await userEvent.click(
+      await screen.findByRole("button", { name: /escanear otro punto/i }),
+    );
+    leer(TOKEN);
+    await waitFor(() => expect(enviar).toHaveBeenCalledTimes(2));
+    expect(enviar.mock.calls[1][0]).toMatchObject({
+      origenUbicacion: "previa",
+      lat: -34.6,
+      lng: -58.4,
+      precisionM: 9,
+    });
   });
 
   it("si falla el envio permite reenviar con el MISMO id", async () => {

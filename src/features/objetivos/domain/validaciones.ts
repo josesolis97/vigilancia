@@ -15,6 +15,8 @@ export type DatosPunto = {
   lng: number;
   radio_m: number;
   orden_sugerido: number | null;
+  /** Subsuelo/sotano: el escaneo vale sin GPS (el QR prueba la presencia). */
+  interior: boolean;
 };
 
 type Crudo = Record<string, string | undefined>;
@@ -23,7 +25,8 @@ const RADIO_PUNTO_DEFECTO = 30;
 const RADIO_OBJETIVO_DEFECTO = 100;
 
 function numero(valor: string | undefined): number | null {
-  const t = (valor ?? "").trim();
+  // Coma decimal: el teclado numerico del telefono en espanol escribe "-34,6037".
+  const t = (valor ?? "").trim().replace(",", ".");
   if (t === "") return null;
   const n = Number(t);
   return Number.isFinite(n) ? n : Number.NaN;
@@ -102,6 +105,13 @@ export function validarPunto(d: Crudo): ResultadoValidacion<DatosPunto> {
   }
   return {
     ok: true,
-    valor: { nombre, lat, lng, radio_m, orden_sugerido: orden },
+    valor: {
+      nombre,
+      lat,
+      lng,
+      radio_m,
+      orden_sugerido: orden,
+      interior: d.interior === "on",
+    },
   };
 }

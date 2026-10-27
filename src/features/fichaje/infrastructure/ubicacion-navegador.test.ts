@@ -38,6 +38,19 @@ describe("crearUbicacionNavegador (solo lectura puntual)", () => {
     expect(geo.getCurrentPosition).toHaveBeenCalledTimes(1);
   });
 
+  it("espera 15 s por defecto y acepta una espera mas corta", async () => {
+    const geo = geoMock({
+      ok: { latitude: 0, longitude: 0, accuracy: 5 } as GeolocationCoordinates,
+    });
+    await crearUbicacionNavegador(geo).posicionPuntual();
+    await crearUbicacionNavegador(geo, { esperaMs: 6_000 }).posicionPuntual();
+    expect(
+      geo.getCurrentPosition.mock.calls.map(
+        (c) => (c as unknown[])[2] as PositionOptions,
+      ),
+    ).toMatchObject([{ timeout: 15_000 }, { timeout: 6_000 }]);
+  });
+
   it("nunca usa watchPosition", async () => {
     const geo = geoMock({
       ok: { latitude: 0, longitude: 0, accuracy: 5 } as GeolocationCoordinates,

@@ -5,6 +5,9 @@ import {
 
 type GeoPuntual = Pick<Geolocation, "getCurrentPosition">;
 
+/** Espera por defecto (fichaje): ahi la ubicacion es obligatoria y conviene esperar. */
+const ESPERA_MS = 15_000;
+
 const CODIGOS: Record<
   number,
   "permiso_denegado" | "no_disponible" | "timeout"
@@ -12,12 +15,13 @@ const CODIGOS: Record<
 
 /**
  * Adaptador de navigator.geolocation. Solo getCurrentPosition: no existe ningun
- * camino hacia watchPosition (R3.5, Ley 25.326).
+ * camino hacia watchPosition (R3.5, Ley 25.326). `esperaMs` acota cuanto se espera al GPS.
  */
 export function crearUbicacionNavegador(
   geo: GeoPuntual | undefined = typeof navigator === "undefined"
     ? undefined
     : navigator.geolocation,
+  { esperaMs = ESPERA_MS }: { esperaMs?: number } = {},
 ): UbicacionPort {
   return {
     posicionPuntual: () =>
@@ -34,7 +38,7 @@ export function crearUbicacionNavegador(
             reject(
               new UbicacionError(CODIGOS[e.code] ?? "no_disponible", e.message),
             ),
-          { enableHighAccuracy: true, timeout: 15_000, maximumAge: 0 },
+          { enableHighAccuracy: true, timeout: esperaMs, maximumAge: 0 },
         );
       }),
   };

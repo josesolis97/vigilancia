@@ -120,20 +120,38 @@ type Escaneo = {
   id?: string;
   /** Hora del reloj del dispositivo al enviar; undefined = no se manda el parametro. */
   enviadoEn?: Date | null;
+  /** Origen de la ubicacion; undefined = no se manda (cliente viejo: `actual`). */
+  origen?: "actual" | "previa" | "sin_gps";
+  /** Solo con origen `previa`: minutos entre la ubicacion y dispositivoEn. */
+  edadUbicacionMin?: number;
 };
 function escanear(c: SupabaseClient, e: Escaneo) {
   const co = coordDe(e.punto);
+  const sinGps = e.origen === "sin_gps";
   return c.rpc("registrar_escaneo", {
     p_id: e.id ?? randomUUID(),
     p_qr_token: TOKEN[e.punto],
     p_ronda_ejecucion_id: e.ronda,
-    p_lat: co.lat + (e.norteM ?? 2) / fixtures.metrosPorGradoLat,
-    p_lng: co.lng,
-    p_precision_m: e.precisionM ?? 10,
+    p_lat: sinGps
+      ? null
+      : co.lat + (e.norteM ?? 2) / fixtures.metrosPorGradoLat,
+    p_lng: sinGps ? null : co.lng,
+    p_precision_m: sinGps ? null : (e.precisionM ?? 10),
     p_dispositivo_en: e.dispositivoEn.toISOString(),
     ...(e.enviadoEn === undefined
       ? {}
       : { p_enviado_en: e.enviadoEn?.toISOString() ?? null }),
+    ...(e.origen === undefined
+      ? {}
+      : {
+          p_origen_ubicacion: e.origen,
+          p_ubicacion_en:
+            e.origen === "previa"
+              ? new Date(
+                  e.dispositivoEn.getTime() - (e.edadUbicacionMin ?? 0) * MIN,
+                ).toISOString()
+              : null,
+        }),
   });
 }
 const enMin = (inicio: Date, m: number) => new Date(inicio.getTime() + m * MIN);
@@ -280,14 +298,35 @@ describe("paridad TS <-> SQL: mismas fixtures que validar-escaneo.test.ts", () =
       });
       expect(pre.data?.valido).toBe(true);
     }
-    const e = caso.escaneo;
+    const e = caso.escaneo as {
+      punto: string;
+      norteM?: number;
+      precisionM?: number;
+      minDesdeInicio: number;
+      origen?: "actual" | "previa" | "sin_gps";
+      edadUbicacionMin?: number;
+    };
+    // `interior` aplica solo a este caso (al punto escaneado).
+    const interior = "interior" in caso && caso.interior === true;
+    await servicio
+      .from("punto_control")
+      .update({ interior })
+      .eq("id", PUNTO_ID[e.punto]);
     const r = await escanear(guardiaX, {
       punto: e.punto,
       norteM: e.norteM,
       precisionM: e.precisionM,
       dispositivoEn: enMin(inicio, e.minDesdeInicio),
       ronda: id,
+      origen: e.origen,
+      edadUbicacionMin: e.edadUbicacionMin,
     });
+    if (interior) {
+      await servicio
+        .from("punto_control")
+        .update({ interior: false })
+        .eq("id", PUNTO_ID[e.punto]);
+    }
     expect(r.error).toBeNull();
     expect([...r.data.motivos].sort()).toEqual(
       [...caso.esperado.motivos].sort(),

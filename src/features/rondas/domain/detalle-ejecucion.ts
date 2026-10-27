@@ -9,8 +9,13 @@ export type EscaneoDetalle = {
   guardiaNombre: string;
   dispositivoEn: string;
   servidorEn: string;
-  precisionM: number;
+  /** null si el escaneo se hizo sin GPS. */
+  precisionM: number | null;
   distanciaM: number | null;
+  /** De donde salio la ubicacion; ausente = `actual`. */
+  origenUbicacion?: "actual" | "previa" | "sin_gps";
+  /** Hora de la ubicacion `previa`. */
+  ubicacionEn?: string | null;
   valido: boolean;
   motivos: MotivoInvalido[];
   relojSospechoso: boolean;

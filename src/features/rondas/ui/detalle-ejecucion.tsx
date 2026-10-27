@@ -68,6 +68,14 @@ function FilasEscaneo({
             {e.llegoTarde && (
               <StatusBadge tono="info">Sincronizado tarde</StatusBadge>
             )}
+            {e.origenUbicacion === "sin_gps" && (
+              <StatusBadge tono="neutro">Sin GPS</StatusBadge>
+            )}
+            {e.origenUbicacion === "previa" && e.ubicacionEn && (
+              <StatusBadge tono="neutro">
+                Ubicación de las {hms(e.ubicacionEn, tz)}
+              </StatusBadge>
+            )}
           </div>
         </div>
       </TableCell>

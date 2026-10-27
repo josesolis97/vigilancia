@@ -138,6 +138,8 @@ export function crearTransporteSupabase(
           p_dispositivo_en: item.dispositivoEn,
           // Reloj del dispositivo AL ENVIAR: el desfasaje (R4.7) se mide contra el.
           p_enviado_en: ctx.enviadoEn,
+          p_origen_ubicacion: item.payload.origenUbicacion ?? "actual",
+          p_ubicacion_en: item.payload.ubicacionEn ?? null,
         });
       case "novedad":
         return llamarRpc(cliente, item, "registrar_novedad", {

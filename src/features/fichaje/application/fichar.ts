@@ -4,6 +4,7 @@ import {
   type CodigoUbicacion,
   type Posicion,
   type UbicacionConGate,
+  type UltimaPosicionPort,
 } from "./ubicacion-port";
 
 export type DatosFichaje = {
@@ -33,16 +34,22 @@ export type LecturaFichaje =
   | { estado: "precision_baja"; posicion: Posicion }
   | { estado: "error_ubicacion"; codigo: CodigoUbicacion };
 
-/** Lee la ubicacion puntual del fichaje; nunca devuelve posicion si hubo error. */
+/**
+ * Lee la ubicacion puntual del fichaje; nunca devuelve posicion si hubo error. Una lectura
+ * precisa queda como ultima posicion del dispositivo (respaldo de escaneos en subsuelos).
+ */
 export async function leerPosicionParaFichaje(
   ubicacion: Pick<UbicacionConGate, "paraFichaje">,
   precisionMaxM: number,
+  ultima?: Pick<UltimaPosicionPort, "guardar">,
 ): Promise<LecturaFichaje> {
   try {
     const posicion = await ubicacion.paraFichaje();
-    return posicion.precisionM > precisionMaxM
-      ? { estado: "precision_baja", posicion }
-      : { estado: "ok", posicion };
+    if (posicion.precisionM > precisionMaxM) {
+      return { estado: "precision_baja", posicion };
+    }
+    ultima?.guardar({ ...posicion, en: new Date().toISOString() });
+    return { estado: "ok", posicion };
   } catch (e) {
     return {
       estado: "error_ubicacion",

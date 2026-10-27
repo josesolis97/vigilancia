@@ -76,6 +76,17 @@ export async function cambiarActivo(
   revalidatePath("/panel/objetivos");
 }
 
+/** Punto interior (subsuelo/sotano): sus escaneos no exigen ubicacion. */
+export async function cambiarInterior(
+  puntoId: string,
+  interior: boolean,
+  objetivoId: string,
+) {
+  const supabase = await crearClienteServidor();
+  await supabase.from("punto_control").update({ interior }).eq("id", puntoId);
+  revalidatePath(`/panel/objetivos/${objetivoId}`);
+}
+
 export async function regenerarToken(puntoId: string, objetivoId: string) {
   const supabase = await crearClienteServidor();
   await supabase.rpc("regenerar_token", { p_punto_id: puntoId });

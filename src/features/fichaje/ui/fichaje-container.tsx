@@ -13,9 +13,11 @@ import {
   type CodigoUbicacion,
   type Posicion,
   type UbicacionConGate,
+  type UltimaPosicionPort,
 } from "../application/ubicacion-port";
 import type { TipoFichaje } from "../domain/turno";
 import { crearUbicacionNavegador } from "../infrastructure/ubicacion-navegador";
+import { ultimaPosicionLocal } from "../infrastructure/ultima-posicion-local";
 import { PanelFichaje, type FasePanel } from "./panel-fichaje";
 
 const MSG_UBICACION: Record<CodigoUbicacion, string> = {
@@ -42,6 +44,8 @@ type Props = {
   enviar: (datos: DatosFichaje) => Promise<ResultadoEnvio>;
   /** Inyectable para tests; por defecto, geolocalizacion del navegador. */
   ubicacion?: UbicacionConGate;
+  /** Inyectable para tests; por defecto, localStorage. */
+  ultima?: UltimaPosicionPort;
   /**
    * Rondas de hoy del objetivo del turno; solo se muestran con turno abierto. Puede ser una
    * funcion del turno actual (que cambia al fichar, tambien sin conexion).
@@ -103,6 +107,7 @@ export function FichajeContainer(props: Props) {
     const lectura = await leerPosicionParaFichaje(
       ubicacion,
       props.precisionMaxM,
+      props.ultima ?? ultimaPosicionLocal,
     );
     if (lectura.estado === "error_ubicacion") {
       return setEstado({

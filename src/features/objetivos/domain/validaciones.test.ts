@@ -26,6 +26,18 @@ describe("validarPunto (R2.2)", () => {
     }
   });
 
+  it("acepta coma decimal (teclado del telefono en espanol)", () => {
+    const r = validarPunto({ ...base, lat: "-34,6037", lng: " -58,3816 " });
+    expect(r.ok && r.valor).toMatchObject({ lat: -34.6037, lng: -58.3816 });
+  });
+
+  it("interior solo si se marca la casilla", () => {
+    const sin = validarPunto(base);
+    const con = validarPunto({ ...base, interior: "on" });
+    expect(sin.ok && sin.valor.interior).toBe(false);
+    expect(con.ok && con.valor.interior).toBe(true);
+  });
+
   it.each([
     ["lat", { ...base, lat: "90.0001" }],
     ["lat", { ...base, lat: "-91" }],

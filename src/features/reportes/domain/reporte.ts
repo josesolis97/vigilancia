@@ -47,7 +47,10 @@ export type EscaneoFila = {
   valido: boolean;
   motivos: string[];
   distanciaM: number | null;
-  precisionM: number;
+  /** null si el escaneo se hizo sin GPS. */
+  precisionM: number | null;
+  /** Ausente = `actual`. */
+  origenUbicacion?: "actual" | "previa" | "sin_gps";
   relojSospechoso: boolean;
 };
 
@@ -109,7 +112,8 @@ export type EscaneoReporte = {
   /** Etiquetas legibles de los motivos de invalidez. */
   motivos: string[];
   distanciaM: number | null;
-  precisionM: number;
+  precisionM: number | null;
+  origenUbicacion?: "actual" | "previa" | "sin_gps";
   relojSospechoso: boolean;
 };
 
@@ -293,6 +297,7 @@ function escaneoDe(
     motivos: e.motivos.map((m) => etiquetaMotivo(m as MotivoInvalido) ?? m),
     distanciaM: e.distanciaM,
     precisionM: e.precisionM,
+    origenUbicacion: e.origenUbicacion,
     relojSospechoso: e.relojSospechoso,
   };
 }
