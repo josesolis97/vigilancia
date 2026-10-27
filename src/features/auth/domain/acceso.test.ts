@@ -90,3 +90,22 @@ describe("/panel/usuarios es solo para admin", () => {
     expect(decidirAcceso("/panel/usuariosx", "supervisor")).toBe("permitir");
   });
 });
+
+describe("/panel/plataforma es solo para el operador de la plataforma", () => {
+  it("sin el claim plataforma se deniega, aunque sea admin", () => {
+    expect(decidirAcceso("/panel/plataforma", "admin")).toBe("denegar");
+    expect(decidirAcceso("/panel/plataforma/x", "supervisor")).toBe("denegar");
+  });
+
+  it("con el claim accede", () => {
+    expect(decidirAcceso("/panel/plataforma", "admin", false, true)).toBe(
+      "permitir",
+    );
+  });
+
+  it("la clave temporal sigue mandando primero", () => {
+    expect(decidirAcceso("/panel/plataforma", "admin", true, true)).toBe(
+      "cambiar-clave",
+    );
+  });
+});

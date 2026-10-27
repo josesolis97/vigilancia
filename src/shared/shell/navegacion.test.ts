@@ -95,6 +95,16 @@ describe("esRutaActiva", () => {
 });
 
 describe("itemsVisibles", () => {
+  it("Plataforma solo la ve el operador de la plataforma", () => {
+    const etiquetas = (plataforma: boolean) =>
+      itemsVisibles(ITEMS_PANEL, "admin", plataforma).map((i) => i.etiqueta);
+    expect(etiquetas(false)).not.toContain("Plataforma");
+    expect(etiquetas(true)).toContain("Plataforma");
+    expect(
+      itemsVisibles(ITEMS_PANEL, "supervisor", true).map((i) => i.etiqueta),
+    ).toContain("Plataforma");
+  });
+
   it("Configuracion solo la ve el admin", () => {
     const etiquetas = (rol: "admin" | "supervisor") =>
       itemsVisibles(ITEMS_PANEL, rol).map((i) => i.etiqueta);

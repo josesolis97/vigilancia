@@ -1,4 +1,5 @@
 import {
+  Building2,
   ClipboardCheck,
   FileBarChart,
   LayoutDashboard,
@@ -18,6 +19,8 @@ export type ItemNavegacion = {
   icono: LucideIcon;
   habilitado: boolean;
   soloAdmin?: boolean;
+  /** Solo para el operador de la plataforma (dueno del SaaS). */
+  soloPlataforma?: boolean;
 };
 
 export const ITEMS_PANEL: ItemNavegacion[] = [
@@ -71,13 +74,24 @@ export const ITEMS_PANEL: ItemNavegacion[] = [
     habilitado: true,
     soloAdmin: true,
   },
+  {
+    etiqueta: "Plataforma",
+    href: "/panel/plataforma",
+    icono: Building2,
+    habilitado: true,
+    soloPlataforma: true,
+  },
 ];
 
 export function itemsVisibles(
   items: ItemNavegacion[],
   rol: RolPanel,
+  plataforma = false,
 ): ItemNavegacion[] {
-  return items.filter((i) => !i.soloAdmin || rol === "admin");
+  return items.filter(
+    (i) =>
+      (!i.soloAdmin || rol === "admin") && (!i.soloPlataforma || plataforma),
+  );
 }
 
 /** Inicio solo coincide exacto; el resto de las secciones, tambien en subrutas. */
@@ -100,6 +114,7 @@ const ETIQUETAS_SEGMENTO: Record<string, string> = {
   novedades: "Novedades",
   reportes: "Reportes",
   usuarios: "Usuarios",
+  plataforma: "Plataforma",
 };
 
 const COLECCIONES = new Set([

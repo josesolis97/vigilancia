@@ -96,6 +96,7 @@ sondas() {
     20261027000100)
       COL punto_control interior; COL escaneo origen_ubicacion; COL escaneo ubicacion_en
       echo "exists(select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and p.proname = 'registrar_escaneo' and p.pronargs = 10)" ;;
+    20261028000100) T operador_plataforma; COL empresa activa; F listar_empresas; F cambiar_estado_empresa; F es_operador_plataforma ;;
     *) return 0 ;;
   esac
 }

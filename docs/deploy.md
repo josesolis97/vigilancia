@@ -77,6 +77,23 @@ docker exec -i supabase-db pg_restore -U postgres -d postgres -n public --clean 
 ```
 Ojo: las politicas de `storage.objects`, los jobs de `cron` y la publicacion realtime viven fuera de `public`; un restore parcial no los revierte. Parar la app antes (`docker stop vigilancia-app`) y pensarlo dos veces: es destructivo.
 
+## Operador de la plataforma (multi-empresa)
+
+El operador (dueno del SaaS) da de alta y suspende empresas cliente desde
+`/panel/plataforma`. No se carga por migracion: se registra una vez por entorno, con un
+usuario que ya tenga perfil en alguna empresa (la suya):
+
+```bash
+docker exec -i supabase-db psql -U postgres -c \
+  "insert into public.operador_plataforma (usuario_id)
+   select id from auth.users where email = 'EMAIL_DEL_OPERADOR'
+   on conflict do nothing;"
+```
+
+El menu "Plataforma" aparece al volver a iniciar sesion (el claim sale del token). Para
+quitar el rol: `delete from public.operador_plataforma where usuario_id = ...`.
+Una empresa suspendida pierde el acceso al instante y no genera rondas; sus datos quedan.
+
 ## Donde viven los secretos
 
 | Secreto | Donde |

@@ -12,6 +12,8 @@ export type SesionUsuario = {
   empresaNombre: string;
   empresaId: string;
   userId: string;
+  /** Operador de la plataforma (claim del hook; la autorizacion real la hace la base). */
+  plataforma: boolean;
 };
 
 /** Datos para el chrome (sidebar/menu de usuario). RLS limita a la propia empresa. */
@@ -31,6 +33,7 @@ export async function obtenerSesion(): Promise<SesionUsuario | null> {
     empresaNombre: (empresa.data?.nombre as string | undefined) ?? "Vigilancia",
     empresaId: (data?.claims?.empresa_id as string | undefined) ?? "",
     userId: id,
+    plataforma: data?.claims?.plataforma === true,
   };
 }
 

@@ -34,6 +34,7 @@ type Props = {
     rol: keyof typeof ETIQUETA_ROL;
     empresaNombre: string;
     logoUrl?: string | null;
+    plataforma?: boolean;
   };
   cerrarSesion: () => Promise<void>;
   children: ReactNode;
@@ -41,11 +42,13 @@ type Props = {
 
 function Navegacion({
   rol,
+  plataforma = false,
   pathname,
   colapsado = false,
   alNavegar,
 }: {
   rol: RolPanel;
+  plataforma?: boolean;
   pathname: string;
   colapsado?: boolean;
   alNavegar?: () => void;
@@ -56,7 +59,7 @@ function Navegacion({
       className="flex-1 overflow-y-auto p-3"
     >
       <ul className="space-y-1">
-        {itemsVisibles(ITEMS_PANEL, rol).map((item) => {
+        {itemsVisibles(ITEMS_PANEL, rol, plataforma).map((item) => {
           const Icono = item.icono;
           const base =
             "flex h-10 items-center gap-3 rounded-lg px-3 text-sm font-medium";
@@ -146,7 +149,12 @@ export function PanelShell({ sesion, cerrarSesion, children }: Props) {
             className={cn(colapsado && "[&>span:last-child]:sr-only")}
           />
         </div>
-        <Navegacion rol={rol} pathname={pathname} colapsado={colapsado} />
+        <Navegacion
+          rol={rol}
+          plataforma={sesion.plataforma}
+          pathname={pathname}
+          colapsado={colapsado}
+        />
         <div className="border-sidebar-border border-t p-3">
           <Button
             variant="ghost"
@@ -175,6 +183,7 @@ export function PanelShell({ sesion, cerrarSesion, children }: Props) {
           </div>
           <Navegacion
             rol={rol}
+            plataforma={sesion.plataforma}
             pathname={pathname}
             alNavegar={() => setMovilAbierto(false)}
           />

@@ -31,6 +31,7 @@ export async function proxy(request: NextRequest) {
   const rolClaim = data?.claims?.rol;
   const rol = esRolUsuario(rolClaim) ? rolClaim : null;
   const debeCambiarClave = data?.claims?.debe_cambiar_clave === true;
+  const plataforma = data?.claims?.plataforma === true;
 
   // La raiz no tiene contenido: va a la pantalla inicial del rol o al login.
   // Se copian las cookies por si getClaims acaba de refrescar la sesion.
@@ -45,7 +46,9 @@ export async function proxy(request: NextRequest) {
     return redireccion;
   }
 
-  switch (decidirAcceso(request.nextUrl.pathname, rol, debeCambiarClave)) {
+  switch (
+    decidirAcceso(request.nextUrl.pathname, rol, debeCambiarClave, plataforma)
+  ) {
     case "cambiar-clave": {
       const url = request.nextUrl.clone();
       url.pathname = RUTA_CAMBIAR_CLAVE;

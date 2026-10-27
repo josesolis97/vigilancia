@@ -10,12 +10,13 @@ const esRuta = (pathname: string, base: string) =>
  * Decide el acceso a una ruta segun el rol del claim del JWT.
  * `rol === null` significa sin sesion (o sesion sin claims utilizables).
  * `debeCambiarClave` (claim del hook): hasta cambiar la clave temporal solo se accede a
- * /cambiar-clave.
+ * /cambiar-clave. `plataforma` (claim del hook): habilita /panel/plataforma.
  */
 export function decidirAcceso(
   pathname: string,
   rol: RolUsuario | null,
   debeCambiarClave = false,
+  plataforma = false,
 ): DecisionAcceso {
   if (esRuta(pathname, RUTA_CAMBIAR_CLAVE)) {
     return rol === null ? "login" : "permitir";
@@ -27,6 +28,7 @@ export function decidirAcceso(
   if (debeCambiarClave) return "cambiar-clave";
   if (enPanel && rol === "guardia") return "denegar";
   if (esRuta(pathname, "/panel/usuarios") && rol !== "admin") return "denegar";
+  if (esRuta(pathname, "/panel/plataforma") && !plataforma) return "denegar";
   return "permitir";
 }
 

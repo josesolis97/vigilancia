@@ -18,9 +18,11 @@ export function crearPuertoEjecuciones(
       let consulta = cliente
         .from("plan_ronda")
         .select(
-          "id, objetivo_id, frecuencia, cada_n_horas, hora_inicio, hora_fin, horarios, ventana_min, tolerancia_min, empresa(tz)",
+          "id, objetivo_id, frecuencia, cada_n_horas, hora_inicio, hora_fin, horarios, ventana_min, tolerancia_min, empresa!inner(tz)",
         )
-        .eq("activo", true);
+        .eq("activo", true)
+        // Empresa suspendida: no se le generan rondas.
+        .eq("empresa.activa", true);
       if (objetivoId) consulta = consulta.eq("objetivo_id", objetivoId);
       const { data, error } = await consulta.returns<FilaPlanConId[]>();
       if (error) throw new Error(error.message);
