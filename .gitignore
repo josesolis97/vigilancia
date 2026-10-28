@@ -22,3 +22,6 @@ supabase/.temp/
 .DS_Store
 npm-debug.log*
 .vercel
+
+# service worker generado por scripts/construir-sw.ts
+/public/sw.js

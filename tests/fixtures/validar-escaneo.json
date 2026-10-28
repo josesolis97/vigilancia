@@ -1,0 +1,498 @@
+{
+  "descripcion": "Escenarios compartidos TS <-> SQL (registrar_escaneo). Objetivo O con puntos A(orden 1), B(2), C(3) en el plan; D (mismo objetivo, fuera del plan); OTRO (otro objetivo asignado al guardia). Radio 30 m, ventana 10 min + tolerancia 5 min (cierra a +15), precision maxima 50 m, turno abierto en O salvo que se indique. Casos con 'interior': el punto es interior (subsuelo) solo en ese caso. 'origen' de la ubicacion: actual (default), previa (con edadUbicacionMin) o sin_gps (sin coordenadas).",
+  "puntos": {
+    "A": {
+      "lat": 0,
+      "lng": 0
+    },
+    "B": {
+      "lat": 0,
+      "lng": 0.01
+    },
+    "C": {
+      "lat": 0,
+      "lng": 0.02
+    },
+    "D": {
+      "lat": 0,
+      "lng": 0.03
+    },
+    "OTRO": {
+      "lat": 0,
+      "lng": 0.04
+    }
+  },
+  "metrosPorGradoLat": 111194.93,
+  "radioM": 30,
+  "ventanaMin": 10,
+  "toleranciaMin": 5,
+  "precisionMaxM": 50,
+  "casos": [
+    {
+      "nombre": "12 m en ventana es valido",
+      "ordenObligatorio": false,
+      "escaneo": {
+        "punto": "A",
+        "norteM": 12,
+        "precisionM": 10,
+        "minDesdeInicio": 5
+      },
+      "esperado": {
+        "valido": true,
+        "motivos": [],
+        "distanciaM": 12
+      }
+    },
+    {
+      "nombre": "29 m dentro del radio es valido",
+      "ordenObligatorio": false,
+      "escaneo": {
+        "punto": "A",
+        "norteM": 29,
+        "precisionM": 10,
+        "minDesdeInicio": 5
+      },
+      "esperado": {
+        "valido": true,
+        "motivos": [],
+        "distanciaM": 29
+      }
+    },
+    {
+      "nombre": "31 m es fuera_de_radio",
+      "ordenObligatorio": false,
+      "escaneo": {
+        "punto": "A",
+        "norteM": 31,
+        "precisionM": 10,
+        "minDesdeInicio": 5
+      },
+      "esperado": {
+        "valido": false,
+        "motivos": ["fuera_de_radio"],
+        "distanciaM": 31
+      }
+    },
+    {
+      "nombre": "precision 80 m con distancia 10 m es precision_baja",
+      "ordenObligatorio": false,
+      "escaneo": {
+        "punto": "A",
+        "norteM": 10,
+        "precisionM": 80,
+        "minDesdeInicio": 5
+      },
+      "esperado": {
+        "valido": false,
+        "motivos": ["precision_baja"],
+        "distanciaM": 10
+      }
+    },
+    {
+      "nombre": "precision 50 m exacta es aceptable",
+      "ordenObligatorio": false,
+      "escaneo": {
+        "punto": "A",
+        "norteM": 10,
+        "precisionM": 50,
+        "minDesdeInicio": 5
+      },
+      "esperado": {
+        "valido": true,
+        "motivos": [],
+        "distanciaM": 10
+      }
+    },
+    {
+      "nombre": "a +15 min (ventana + tolerancia) es valido",
+      "ordenObligatorio": false,
+      "escaneo": {
+        "punto": "A",
+        "norteM": 5,
+        "precisionM": 10,
+        "minDesdeInicio": 15
+      },
+      "esperado": {
+        "valido": true,
+        "motivos": [],
+        "distanciaM": 5
+      }
+    },
+    {
+      "nombre": "exactamente en el inicio de la ventana es valido",
+      "ordenObligatorio": false,
+      "escaneo": {
+        "punto": "A",
+        "norteM": 5,
+        "precisionM": 10,
+        "minDesdeInicio": 0
+      },
+      "esperado": {
+        "valido": true,
+        "motivos": [],
+        "distanciaM": 5
+      }
+    },
+    {
+      "nombre": "a +16 min es fuera_de_ventana",
+      "ordenObligatorio": false,
+      "escaneo": {
+        "punto": "A",
+        "norteM": 5,
+        "precisionM": 10,
+        "minDesdeInicio": 16
+      },
+      "esperado": {
+        "valido": false,
+        "motivos": ["fuera_de_ventana"],
+        "distanciaM": 5
+      }
+    },
+    {
+      "nombre": "1 min antes del inicio es fuera_de_ventana",
+      "ordenObligatorio": false,
+      "escaneo": {
+        "punto": "A",
+        "norteM": 5,
+        "precisionM": 10,
+        "minDesdeInicio": -1
+      },
+      "esperado": {
+        "valido": false,
+        "motivos": ["fuera_de_ventana"],
+        "distanciaM": 5
+      }
+    },
+    {
+      "nombre": "orden obligatorio: escanear C antes que A es orden_incorrecto",
+      "ordenObligatorio": true,
+      "escaneo": {
+        "punto": "C",
+        "norteM": 5,
+        "precisionM": 10,
+        "minDesdeInicio": 5
+      },
+      "esperado": {
+        "valido": false,
+        "motivos": ["orden_incorrecto"],
+        "distanciaM": 5
+      }
+    },
+    {
+      "nombre": "orden obligatorio: B despues de A es valido",
+      "ordenObligatorio": true,
+      "previos": ["A"],
+      "escaneo": {
+        "punto": "B",
+        "norteM": 5,
+        "precisionM": 10,
+        "minDesdeInicio": 6
+      },
+      "esperado": {
+        "valido": true,
+        "motivos": [],
+        "distanciaM": 5
+      }
+    },
+    {
+      "nombre": "orden no obligatorio: C primero es valido",
+      "ordenObligatorio": false,
+      "escaneo": {
+        "punto": "C",
+        "norteM": 5,
+        "precisionM": 10,
+        "minDesdeInicio": 5
+      },
+      "esperado": {
+        "valido": true,
+        "motivos": [],
+        "distanciaM": 5
+      }
+    },
+    {
+      "nombre": "reescaneo de un punto ya contado es duplicado_punto",
+      "ordenObligatorio": false,
+      "previos": ["A"],
+      "escaneo": {
+        "punto": "A",
+        "norteM": 5,
+        "precisionM": 10,
+        "minDesdeInicio": 6
+      },
+      "esperado": {
+        "valido": false,
+        "motivos": ["duplicado_punto"],
+        "distanciaM": 5
+      }
+    },
+    {
+      "nombre": "orden obligatorio: duplicado no agrega orden_incorrecto",
+      "ordenObligatorio": true,
+      "previos": ["A", "B"],
+      "escaneo": {
+        "punto": "A",
+        "norteM": 5,
+        "precisionM": 10,
+        "minDesdeInicio": 7
+      },
+      "esperado": {
+        "valido": false,
+        "motivos": ["duplicado_punto"],
+        "distanciaM": 5
+      }
+    },
+    {
+      "nombre": "sin turno abierto es sin_turno",
+      "ordenObligatorio": false,
+      "sinTurno": true,
+      "escaneo": {
+        "punto": "A",
+        "norteM": 5,
+        "precisionM": 10,
+        "minDesdeInicio": 5
+      },
+      "esperado": {
+        "valido": false,
+        "motivos": ["sin_turno"],
+        "distanciaM": 5
+      }
+    },
+    {
+      "nombre": "punto de otro objetivo es objetivo_incorrecto",
+      "ordenObligatorio": false,
+      "escaneo": {
+        "punto": "OTRO",
+        "norteM": 5,
+        "precisionM": 10,
+        "minDesdeInicio": 5
+      },
+      "esperado": {
+        "valido": false,
+        "motivos": ["objetivo_incorrecto"],
+        "distanciaM": 5
+      }
+    },
+    {
+      "nombre": "punto del objetivo pero fuera del plan es punto_ajeno",
+      "ordenObligatorio": false,
+      "escaneo": {
+        "punto": "D",
+        "norteM": 5,
+        "precisionM": 10,
+        "minDesdeInicio": 5
+      },
+      "esperado": {
+        "valido": false,
+        "motivos": ["punto_ajeno"],
+        "distanciaM": 5
+      }
+    },
+    {
+      "nombre": "token desconocido es token_desconocido",
+      "ordenObligatorio": false,
+      "escaneo": {
+        "punto": "DESCONOCIDO",
+        "norteM": 5,
+        "precisionM": 10,
+        "minDesdeInicio": 5
+      },
+      "esperado": {
+        "valido": false,
+        "motivos": ["token_desconocido"],
+        "distanciaM": null
+      }
+    },
+    {
+      "nombre": "motivos multiples se acumulan",
+      "ordenObligatorio": false,
+      "escaneo": {
+        "punto": "A",
+        "norteM": 31,
+        "precisionM": 80,
+        "minDesdeInicio": 16
+      },
+      "esperado": {
+        "valido": false,
+        "motivos": ["fuera_de_radio", "fuera_de_ventana", "precision_baja"],
+        "distanciaM": 31
+      }
+    },
+    {
+      "nombre": "interior sin GPS es valido",
+      "ordenObligatorio": false,
+      "interior": true,
+      "escaneo": {
+        "punto": "A",
+        "origen": "sin_gps",
+        "minDesdeInicio": 5
+      },
+      "esperado": {
+        "valido": true,
+        "motivos": [],
+        "distanciaM": null
+      }
+    },
+    {
+      "nombre": "interior con ubicacion lejana e imprecisa es valido (distancia informativa)",
+      "ordenObligatorio": false,
+      "interior": true,
+      "escaneo": {
+        "punto": "A",
+        "norteM": 500,
+        "precisionM": 900,
+        "minDesdeInicio": 5
+      },
+      "esperado": {
+        "valido": true,
+        "motivos": [],
+        "distanciaM": 500
+      }
+    },
+    {
+      "nombre": "interior con ubicacion previa vencida es valido",
+      "ordenObligatorio": false,
+      "interior": true,
+      "escaneo": {
+        "punto": "A",
+        "origen": "previa",
+        "edadUbicacionMin": 40,
+        "norteM": 12,
+        "precisionM": 10,
+        "minDesdeInicio": 5
+      },
+      "esperado": {
+        "valido": true,
+        "motivos": [],
+        "distanciaM": 12
+      }
+    },
+    {
+      "nombre": "interior sin GPS fuera de ventana sigue siendo fuera_de_ventana",
+      "ordenObligatorio": false,
+      "interior": true,
+      "escaneo": {
+        "punto": "A",
+        "origen": "sin_gps",
+        "minDesdeInicio": 20
+      },
+      "esperado": {
+        "valido": false,
+        "motivos": ["fuera_de_ventana"],
+        "distanciaM": null
+      }
+    },
+    {
+      "nombre": "exterior sin GPS es sin_ubicacion",
+      "ordenObligatorio": false,
+      "escaneo": {
+        "punto": "A",
+        "origen": "sin_gps",
+        "minDesdeInicio": 5
+      },
+      "esperado": {
+        "valido": false,
+        "motivos": ["sin_ubicacion"],
+        "distanciaM": null
+      }
+    },
+    {
+      "nombre": "exterior con ubicacion previa de 10 min dentro del radio es valido",
+      "ordenObligatorio": false,
+      "escaneo": {
+        "punto": "A",
+        "origen": "previa",
+        "edadUbicacionMin": 10,
+        "norteM": 12,
+        "precisionM": 10,
+        "minDesdeInicio": 5
+      },
+      "esperado": {
+        "valido": true,
+        "motivos": [],
+        "distanciaM": 12
+      }
+    },
+    {
+      "nombre": "exterior con ubicacion previa de 10 min lejos es fuera_de_radio",
+      "ordenObligatorio": false,
+      "escaneo": {
+        "punto": "A",
+        "origen": "previa",
+        "edadUbicacionMin": 10,
+        "norteM": 200,
+        "precisionM": 10,
+        "minDesdeInicio": 5
+      },
+      "esperado": {
+        "valido": false,
+        "motivos": ["fuera_de_radio"],
+        "distanciaM": 200
+      }
+    },
+    {
+      "nombre": "exterior con ubicacion previa de 25 min es ubicacion_vencida",
+      "ordenObligatorio": false,
+      "escaneo": {
+        "punto": "A",
+        "origen": "previa",
+        "edadUbicacionMin": 25,
+        "norteM": 12,
+        "precisionM": 10,
+        "minDesdeInicio": 5
+      },
+      "esperado": {
+        "valido": false,
+        "motivos": ["ubicacion_vencida"],
+        "distanciaM": 12
+      }
+    }
+  ],
+  "reloj": {
+    "descripcion": "reloj_sospechoso (R4.7): |servidor - hora de envio del dispositivo| > umbral. Sin hora de envio (cliente viejo) se usa dispositivo_en. Minutos ANTES de la hora del servidor (negativo = adelantado).",
+    "umbralMin": 10,
+    "casos": [
+      {
+        "nombre": "sin hora de envio: dispositivo 11 min atrasado es sospechoso",
+        "dispositivoMinAntes": 11,
+        "enviadoMinAntes": null,
+        "esperado": true
+      },
+      {
+        "nombre": "sin hora de envio: dispositivo 9 min atrasado no es sospechoso",
+        "dispositivoMinAntes": 9,
+        "enviadoMinAntes": null,
+        "esperado": false
+      },
+      {
+        "nombre": "sin hora de envio: dispositivo 11 min adelantado es sospechoso",
+        "dispositivoMinAntes": -11,
+        "enviadoMinAntes": null,
+        "esperado": true
+      },
+      {
+        "nombre": "offline: capturado hace 3 h y enviado ahora NO es sospechoso",
+        "dispositivoMinAntes": 180,
+        "enviadoMinAntes": 0,
+        "esperado": false
+      },
+      {
+        "nombre": "offline: reloj 11 min atrasado al enviar es sospechoso",
+        "dispositivoMinAntes": 180,
+        "enviadoMinAntes": 11,
+        "esperado": true
+      },
+      {
+        "nombre": "offline: reloj 9 min atrasado al enviar no es sospechoso",
+        "dispositivoMinAntes": 180,
+        "enviadoMinAntes": 9,
+        "esperado": false
+      },
+      {
+        "nombre": "offline: reloj 11 min adelantado al enviar es sospechoso",
+        "dispositivoMinAntes": 180,
+        "enviadoMinAntes": -11,
+        "esperado": true
+      }
+    ]
+  }
+}

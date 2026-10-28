@@ -1,0 +1,40 @@
+# Servicio de la app detras de Traefik (container `traefik`, red externa `traefik`).
+# Se levanta con deploy/subir.sh (que pasa los build args). Secretos de runtime: /opt/vigilancia/app.secrets
+name: vigilancia
+
+services:
+  vigilancia-app:
+    image: vigilancia-app:${IMAGE_TAG:-latest}
+    build:
+      context: ..
+      dockerfile: Dockerfile
+      args:
+        # Publicos (se incrustan en el bundle). Los exporta subir.sh leyendo el .env de Supabase.
+        NEXT_PUBLIC_SUPABASE_URL: ${NEXT_PUBLIC_SUPABASE_URL:-}
+        NEXT_PUBLIC_SUPABASE_ANON_KEY: ${NEXT_PUBLIC_SUPABASE_ANON_KEY:-}
+        NEXT_PUBLIC_APP_URL: ${NEXT_PUBLIC_APP_URL:-https://app.castecnologia.com.ar}
+    container_name: vigilancia-app
+    restart: unless-stopped
+    # SUPABASE_SERVICE_ROLE_KEY y CRON_SECRET (chmod 600, creado por configurar-servidor.sh)
+    env_file: /opt/vigilancia/app.secrets
+    networks:
+      - traefik
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=traefik
+      - traefik.http.routers.vigilancia.rule=Host(`app.castecnologia.com.ar`)
+      - traefik.http.routers.vigilancia.entrypoints=websecure
+      - traefik.http.routers.vigilancia.tls.certresolver=le
+      - traefik.http.routers.vigilancia.middlewares=vigilancia-seguridad
+      - traefik.http.services.vigilancia.loadbalancer.server.port=3000
+      # Cabeceras de seguridad. Camara y geolocalizacion se permiten al propio origen (escaneo QR y GPS).
+      - traefik.http.middlewares.vigilancia-seguridad.headers.stsSeconds=31536000
+      - traefik.http.middlewares.vigilancia-seguridad.headers.stsIncludeSubdomains=true
+      - traefik.http.middlewares.vigilancia-seguridad.headers.contentTypeNosniff=true
+      - traefik.http.middlewares.vigilancia-seguridad.headers.frameDeny=true
+      - traefik.http.middlewares.vigilancia-seguridad.headers.referrerPolicy=strict-origin-when-cross-origin
+      - traefik.http.middlewares.vigilancia-seguridad.headers.permissionsPolicy=camera=(self), geolocation=(self), microphone=()
+
+networks:
+  traefik:
+    external: true

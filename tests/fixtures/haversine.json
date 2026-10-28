@@ -1,0 +1,61 @@
+{
+  "radioTierraM": 6371000,
+  "casos": [
+    {
+      "nombre": "mismo punto",
+      "a": { "lat": -34.6037, "lng": -58.3816 },
+      "b": { "lat": -34.6037, "lng": -58.3816 },
+      "distanciaM": 0,
+      "toleranciaM": 0.001
+    },
+    {
+      "nombre": "1 grado de latitud",
+      "a": { "lat": 0, "lng": 0 },
+      "b": { "lat": 1, "lng": 0 },
+      "distanciaM": 111194.93,
+      "toleranciaM": 1
+    },
+    {
+      "nombre": "1 grado de longitud en el ecuador",
+      "a": { "lat": 0, "lng": 0 },
+      "b": { "lat": 0, "lng": 1 },
+      "distanciaM": 111194.93,
+      "toleranciaM": 1
+    },
+    {
+      "nombre": "30 m al norte",
+      "a": { "lat": 0, "lng": 0 },
+      "b": { "lat": 0.00026978, "lng": 0 },
+      "distanciaM": 30,
+      "toleranciaM": 0.01
+    },
+    {
+      "nombre": "500 m al norte",
+      "a": { "lat": 0, "lng": 0 },
+      "b": { "lat": 0.0044966, "lng": 0 },
+      "distanciaM": 500,
+      "toleranciaM": 0.05
+    },
+    {
+      "nombre": "antipodas (media circunferencia)",
+      "a": { "lat": 0, "lng": 0 },
+      "b": { "lat": 0, "lng": 180 },
+      "distanciaM": 20015086.8,
+      "toleranciaM": 1
+    },
+    {
+      "nombre": "cruce del antimeridiano",
+      "a": { "lat": 0, "lng": 179.5 },
+      "b": { "lat": 0, "lng": -179.5 },
+      "distanciaM": 111194.93,
+      "toleranciaM": 1
+    },
+    {
+      "nombre": "1 grado de longitud a 60 grados de latitud",
+      "a": { "lat": 60, "lng": 0 },
+      "b": { "lat": 60, "lng": 1 },
+      "distanciaM": 55597.4,
+      "toleranciaM": 5
+    }
+  ]
+}
