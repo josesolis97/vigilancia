@@ -109,16 +109,25 @@ Los secretos nunca van al repo ni a la imagen. Si rotas `CRON_SECRET`, edita `ap
 
 Estado al 2026-11-05:
 
-- **Studio**: no se publica. `supabase-studio` tiene `traefik.enable=false` y escucha solo en `127.0.0.1:3000` (acceso por tunel SSH). `supabase.admcas.com.ar` ya no enruta a nada (404).
+- **Cloudflare obligatorio**: solo las IPs de Cloudflare pueden abrir conexiones a 80/443 por `eth0` (IPv4 e IPv6), asi que no se puede saltear Cloudflare entrando directo a la IP del servidor. Como Docker no pasa por UFW, el filtro va en la cadena `DOCKER-USER` (salta a `CLOUDFLARE-ORIGEN`). Lo aplica `/usr/local/sbin/firewall-cloudflare.sh` desde `firewall-cloudflare.service` (corre cada vez que arranca Docker), y `firewall-cloudflare.timer` lo vuelve a aplicar los domingos con los rangos de `https://www.cloudflare.com/ips-v4` y `ips-v6`. La ultima lista buena se guarda en `/etc/firewall-cloudflare/`. Para quitarlo: `firewall-cloudflare.sh --quitar`. Let's Encrypt usa el desafio HTTP, que llega a traves de Cloudflare, asi que no se ve afectado.
+- **Studio**: no se publica en internet. `supabase-studio` tiene `traefik.enable=false` y escucha solo en `127.0.0.1:3000`. Se entra por Tailscale en `https://vmi3651989.tail34f0a4.ts.net:8443` (`tailscale serve`). `supabase.admcas.com.ar` ya no enruta a nada (404).
+- **Panel de Traefik**: no se publica en internet (`panel.maxsitios.com` da 404). Entrypoint `panel` en `127.0.0.1:8081`, con usuario y contrasena, y se entra por Tailscale en `https://vmi3651989.tail34f0a4.ts.net:8444`. Config en `/opt/traefik/docker-compose.yml`.
 - **API publica**: `api.admcas.com.ar`, y Traefik solo deja pasar `/auth/v1`, `/rest/v1`, `/storage/v1`, `/functions/v1`, `/realtime/v1`, `/graphql/v1` y `/.well-known/`.
-- **Tailscale**: activo (IP del servidor `100.75.116.22`).
-- **SSH**: solo con clave (`PasswordAuthentication no`, root solo con clave), en el puerto 8022.
-- **UFW**: activo. Permite 80/443 (Traefik), 8022/tcp (SSH), 41641/udp (Tailscale) y todo lo que entra por `tailscale0`. Ojo: los puertos que publica Docker no pasan por UFW.
+- **Tailscale**: activo (IP del servidor `100.75.116.22`). Por ahi tambien se llega a Postgres y a la web de Traccar.
+- **SSH**: solo con clave (`PasswordAuthentication no`, root solo con clave), en el puerto 8022. fail2ban vigila el 8022 (3 intentos en 10 min, baneo de 1 dia que se va duplicando).
+- **UFW**: activo. Permite 80/443 (Traefik), 8022/tcp (SSH), 41641/udp (Tailscale) y todo lo que entra por `tailscale0`. Ojo: los puertos que publica Docker no pasan por UFW. Hoy son solo Traefik (80/443, filtrado por Cloudflare) y los puertos GPS de Traccar (5004-5232), que tienen que quedar abiertos para los equipos.
+- **Actualizaciones de seguridad**: `unattended-upgrades` activo.
+- **Backups**: `backup-vigilancia.timer` corre todos los dias a las 03:30 aprox. Arma un `.tar.zst` cifrado con gpg (base, roles, Storage, configuracion y secretos, y codigo) y lo sube a Google Drive (`gdrive:backups-vigilancia`, 30 dias). En el servidor quedan 7 dias en `/root/backups-vigilancia/diario`. Script: `/usr/local/sbin/backup-vigilancia.sh`. La clave de cifrado esta en `/root/.config/backup-vigilancia/clave`: sin una copia fuera del servidor, los backups de Drive no se pueden abrir.
+- **SMTP**: `mail.castecnologia.com.ar:465`, remitente `no-reply@castecnologia.com.ar`. El mail de recuperacion de clave usa la plantilla `public/email/recuperar-clave.html` (variables `MAILER_TEMPLATES_RECOVERY` y `MAILER_SUBJECTS_RECOVERY`, agregadas a mano al `docker-compose.yml` de Supabase: revisarlas si se actualiza Supabase).
 
 ### Pendientes (TODO)
 
-- **Backups al VPS de 64 GB: sin configurar.** Hoy solo existe el `pg_dump` previo a cada deploy, en el mismo servidor.
-- **SMTP real sin configurar**: Auth usa `supabase-mail` con `admin@example.com`, asi que no salen los mails de recuperacion de clave.
+- **Copia de la clave de los backups** fuera del servidor (gestor de contrasenas).
+- **Traccar fuera del backup**: `traccar-db` no entra en `backup-vigilancia.sh`. Sumarla cuando Traccar pase a produccion.
+- **Revisar las claves SSH de root** (`/root/.ssh/authorized_keys`, hay 4) y sacar las que ya no se usen.
+- **`gps.maxsitios.com` sin cabeceras de seguridad** (HSTS, X-Frame-Options, nosniff).
+- **DNS**: borrar el registro `panel.maxsitios.com` en Cloudflare (ya no apunta a nada).
+
 ### Regla para los tests
 
 - **La suite de tests NUNCA debe correr contra produccion.** Los tests de integracion y e2e crean y borran datos y usuarios; apuntan a la Supabase local (`supabase start`).
