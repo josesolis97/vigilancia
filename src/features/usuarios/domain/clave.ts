@@ -69,6 +69,24 @@ export function validarCambioDeClave(
   return { ok: true, valor: { actual, nueva } };
 }
 
+/** Valida la clave nueva cuando no hay clave actual (recuperacion por mail). */
+export function validarClaveNueva(crudo: {
+  nueva?: string;
+  confirmacion?: string;
+}):
+  | { ok: true; valor: { nueva: string } }
+  | { ok: false; errores: Record<string, string> } {
+  const nueva = crudo.nueva ?? "";
+  const errores: Record<string, string> = {};
+  const fuerza = evaluarClave(nueva);
+  if (!fuerza.ok) errores.nueva = fuerza.motivos.join(" ");
+  if ((crudo.confirmacion ?? "") !== nueva) {
+    errores.confirmacion = "Las contraseñas no coinciden.";
+  }
+  if (Object.keys(errores).length > 0) return { ok: false, errores };
+  return { ok: true, valor: { nueva } };
+}
+
 type FuenteAleatoria = (n: number) => Uint8Array;
 
 /** Entero uniforme en [0, maximo) por muestreo por rechazo (sin sesgo de modulo). */

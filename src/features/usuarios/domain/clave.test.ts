@@ -8,6 +8,7 @@ import {
   generarClaveTemporal,
   LARGO_CLAVE_TEMPORAL,
   validarCambioDeClave,
+  validarClaveNueva,
 } from "./clave";
 
 const aleatorio = (n: number) => new Uint8Array(randomBytes(n));
@@ -106,6 +107,23 @@ describe("validarCambioDeClave", () => {
       confirmacion: " Nueva-Clave-9753",
     });
     expect(r.ok && r.valor.nueva).toBe(" Nueva-Clave-9753");
+  });
+});
+
+describe("validarClaveNueva", () => {
+  it("acepta una clave fuerte confirmada", () => {
+    expect(
+      validarClaveNueva({
+        nueva: "Faro7Montes9",
+        confirmacion: "Faro7Montes9",
+      }),
+    ).toEqual({ ok: true, valor: { nueva: "Faro7Montes9" } });
+  });
+
+  it("rechaza una clave debil y la confirmacion distinta", () => {
+    const r = validarClaveNueva({ nueva: "corta", confirmacion: "otra" });
+    if (r.ok) throw new Error("se esperaba un resultado invalido");
+    expect(Object.keys(r.errores).sort()).toEqual(["confirmacion", "nueva"]);
   });
 });
 

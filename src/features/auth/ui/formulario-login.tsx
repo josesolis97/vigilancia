@@ -1,6 +1,7 @@
 "use client";
 
 import { AlertCircle, Eye, EyeOff, Loader2 } from "lucide-react";
+import Link from "next/link";
 import { useActionState, useState } from "react";
 
 import { Button } from "@/shared/ui/button";
@@ -30,7 +31,15 @@ export function FormularioLogin() {
         />
       </div>
       <div className="space-y-2">
-        <Label htmlFor="password">Contraseña</Label>
+        <div className="flex items-center justify-between gap-2">
+          <Label htmlFor="password">Contraseña</Label>
+          <Link
+            href="/recuperar-clave"
+            className="text-muted-foreground hover:text-foreground text-sm underline-offset-4 hover:underline"
+          >
+            ¿Olvidaste tu contraseña?
+          </Link>
+        </div>
         <div className="relative">
           <Input
             id="password"

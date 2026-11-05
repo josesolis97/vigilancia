@@ -28,7 +28,7 @@ type Props = {
 
 const inicial: EstadoCambioClave = { errores: {}, mensaje: null };
 
-function CampoClave({
+export function CampoClave({
   nombre,
   etiqueta,
   autoComplete,
