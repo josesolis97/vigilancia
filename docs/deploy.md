@@ -105,11 +105,20 @@ Una empresa suspendida pierde el acceso al instante y no genera rondas; sus dato
 
 Los secretos nunca van al repo ni a la imagen. Si rotas `CRON_SECRET`, edita `app.secrets`, corre `configurar-servidor.sh` (actualiza Vault) y reinicia: `docker compose -f /opt/vigilancia/src/deploy/docker-compose.yml up -d --force-recreate`.
 
-## Pendientes de hardening (TODO)
+## Hardening
 
-- **Studio esta expuesto publicamente** en `supabase.admcas.com.ar`: moverlo detras de Tailscale.
-- **Tailscale esta apagado** en el servidor.
-- **SSH como root con password esta abierto**: pasar a solo clave, deshabilitar password y root login.
+Estado al 2026-11-05:
+
+- **Studio**: no se publica. `supabase-studio` tiene `traefik.enable=false` y escucha solo en `127.0.0.1:3000` (acceso por tunel SSH). `supabase.admcas.com.ar` ya no enruta a nada (404).
+- **API publica**: `api.admcas.com.ar`, y Traefik solo deja pasar `/auth/v1`, `/rest/v1`, `/storage/v1`, `/functions/v1`, `/realtime/v1`, `/graphql/v1` y `/.well-known/`.
+- **Tailscale**: activo (IP del servidor `100.75.116.22`).
+- **SSH**: solo con clave (`PasswordAuthentication no`, root solo con clave), en el puerto 8022.
+- **UFW**: activo. Permite 80/443 (Traefik), 8022/tcp (SSH), 41641/udp (Tailscale) y todo lo que entra por `tailscale0`. Ojo: los puertos que publica Docker no pasan por UFW.
+
+### Pendientes (TODO)
+
 - **Backups al VPS de 64 GB: sin configurar.** Hoy solo existe el `pg_dump` previo a cada deploy, en el mismo servidor.
-- **UFW inactivo** (solo escuchan 22, 80 y 443, pero no hay firewall).
+- **SMTP real sin configurar**: Auth usa `supabase-mail` con `admin@example.com`, asi que no salen los mails de recuperacion de clave.
+### Regla para los tests
+
 - **La suite de tests NUNCA debe correr contra produccion.** Los tests de integracion y e2e crean y borran datos y usuarios; apuntan a la Supabase local (`supabase start`).
